@@ -284,9 +284,9 @@ describe("party report data", () => {
       expect(report.generatedOn).toBe("2026-11-27 at 23:30");
       expect(report.isPerson).toBe(true);
       expect(report.isBusiness).toBe(false);
-      expect(report.investigationRole).toBe("");
-      expect(report.safetyConcernReason).toBe("Aggressive when approached");
       expect(report.hasPartyDetails).toBe(true);
+      // No investigation role on the shared party export
+      expect(report.partyDetails).toEqual([{ label: "Safety concern reason", value: "Aggressive when approached" }]);
     });
 
     it("builds identifying information in screen order, leaving out empty values", async () => {
@@ -378,7 +378,8 @@ describe("party report data", () => {
         { label: "Has tattoos", value: "No" },
         { label: "Additional descriptors", value: "Limps on left leg" },
       ]);
-      expect(report.comments).toBe("Known to carry bear spray.");
+      expect(report.hasAdditionalInformation).toBe(true);
+      expect(report.additionalInformation).toEqual([{ label: "Comments", value: "Known to carry bear spray." }]);
     });
 
     it("flags empty sections so the template can hide them", async () => {
@@ -393,6 +394,7 @@ describe("party report data", () => {
       expect(report.hasContactMethods).toBe(false);
       expect(report.hasAddresses).toBe(false);
       expect(report.hasDescriptors).toBe(false);
+      expect(report.hasAdditionalInformation).toBe(false);
       expect(report.hasHistory).toBe(false);
       expect(report.identifyingInformation).toEqual([
         { label: "First name", value: "Jane" },
@@ -484,7 +486,10 @@ describe("party report data", () => {
       const report = await getInvestigationPartyReportData(TOKEN, "INV-1", "INV-PARTY-1", TZ);
 
       expect(report.partyName).toBe("SMITH, John Paul");
-      expect(report.investigationRole).toBe("Subject");
+      expect(report.partyDetails).toEqual([
+        { label: "Investigation role", value: "Subject" },
+        { label: "Safety concern reason", value: "Aggressive when approached" },
+      ]);
     });
 
     it("only includes addresses and contacts flagged for display in the investigation", async () => {
@@ -545,30 +550,20 @@ describe("party report data", () => {
       expect(report.history.map((entry) => entry.name)).toEqual(["Alpha dumping", "Mid inspection", "Zeta poaching"]);
     });
 
-    it("fills in the investigation columns in the user's time zone", async () => {
+    it("lists an investigation's details, then this party's decisions under each contravention", async () => {
       mockGetResponses({ party: personParty, history });
 
       const report = await getPartyReportData(TOKEN, "PARTY-1", TZ);
       const zeta = report.history.find((entry) => entry.name === "Zeta poaching");
 
-      expect(zeta).toMatchObject({
-        role: "Subject",
+      expect(zeta.rows).toEqual([
+        { label: "Role", value: "Subject" },
         // Opened 05:30 UTC on March 2, which is still March 1 in Regina
-        dateOpened: "2026-03-01",
-        agency: "COS",
-        status: "Closed",
-        primaryInvestigator: "Officer, Ann",
-        supervisor: "Boss, Bob",
-      });
-    });
-
-    it("lists this party's decisions under each contravention", async () => {
-      mockGetResponses({ party: personParty, history });
-
-      const report = await getPartyReportData(TOKEN, "PARTY-1", TZ);
-      const zeta = report.history.find((entry) => entry.name === "Zeta poaching");
-
-      expect(zeta.contraventions).toEqual([
+        { label: "Date opened", value: "2026-03-01" },
+        { label: "Primary investigator", value: "Officer, Ann" },
+        { label: "Supervisor", value: "Boss, Bob" },
+        { label: "Agency", value: "COS" },
+        { label: "Status", value: "Closed" },
         // A regulation's citation gets its act in front
         { label: "Contravention", value: "Wildlife Act, s. 9(1)(a)" },
         { label: "Decision", value: "Ticket (Paid)" },
@@ -585,11 +580,18 @@ describe("party report data", () => {
       const report = await getPartyReportData(TOKEN, "PARTY-1", TZ);
       const alpha = report.history.find((entry) => entry.name === "Alpha dumping");
 
-      expect(alpha.contraventions).toEqual([]);
-      expect(alpha.supervisor).toBe("-");
+      expect(alpha.rows).toEqual([
+        { label: "Role", value: "Subject" },
+        { label: "Date opened", value: "2026-10-10" },
+        { label: "Primary investigator", value: "Officer, Ann" },
+        // No supervisor shows "-", as on screen
+        { label: "Supervisor", value: "-" },
+        { label: "Agency", value: "CEEB" },
+        { label: "Status", value: "Open" },
+      ]);
     });
 
-    it("leaves the investigation-only columns empty for an inspection", async () => {
+    it("leaves out the investigation-only rows for an inspection", async () => {
       mockGetResponses({ party: personParty, history });
 
       const report = await getPartyReportData(TOKEN, "PARTY-1", TZ);
@@ -597,13 +599,11 @@ describe("party report data", () => {
 
       expect(inspection).toEqual({
         name: "Mid inspection",
-        role: "Witness",
-        dateOpened: "",
-        agency: "CEEB",
-        status: "Closed",
-        primaryInvestigator: "",
-        supervisor: "",
-        contraventions: [],
+        rows: [
+          { label: "Role", value: "Witness" },
+          { label: "Agency", value: "CEEB" },
+          { label: "Status", value: "Closed" },
+        ],
       });
     });
 
