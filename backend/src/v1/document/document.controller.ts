@@ -10,6 +10,7 @@ import { ExportComplaintParameters } from "../../types/models/reports/export-com
 import { ExportTaskParameters } from "src/types/models/reports/export-task-parameters";
 import { ExportContinuationReportParameters } from "src/types/models/reports/export-continuation-report";
 import { ExportPartyParameters } from "src/types/reports/export-party-parameters";
+import { ExportInvestigationParameters } from "src/types/models/reports/export-investigation-parameters";
 
 @UseGuards(JwtRoleGuard)
 @ApiTags("document")
@@ -131,6 +132,38 @@ export class DocumentController {
     } catch (error) {
       this.logger.error(`exception: unable to generate party document: ${partyIdentifier} - error: ${error}`);
       res.status(500).send(`exception: unable to generate party document: ${encodeURIComponent(partyIdentifier)}`);
+    }
+  }
+
+  @Post("/export-investigation")
+  @Roles(coreRoles)
+  async exportInvestigation(
+    @Body() model: ExportInvestigationParameters,
+    @Token() token: string,
+    @Res() res: Response,
+  ): Promise<void> {
+    const { investigationGuid, sections, fileName, tz } = model;
+    try {
+      const response = await this.service.exportInvestigation(investigationGuid, sections, fileName, tz, token);
+
+      if (!response?.data) {
+        throw new Error(`exception: unable to generate investigation document: ${investigationGuid}`);
+      }
+
+      const buffer = Buffer.from(response.data, "binary");
+
+      res.set({
+        "Content-Type": "application/pdf",
+        "Content-Disposition": `attachment; filename=${fileName}`,
+        "Content-Length": buffer.length,
+      });
+
+      res.end(buffer);
+    } catch (error) {
+      this.logger.error(`exception: unable to generate investigation document: ${investigationGuid} - error: ${error}`);
+      res
+        .status(500)
+        .send(`exception: unable to generate investigation document: ${encodeURIComponent(investigationGuid)}`);
     }
   }
 }

@@ -19,6 +19,6 @@ WHERE
     'PRKERSTMPT',
     'PRKGIRTMPT',
     'TDRTMPLT',
-    'CRTMPLT',
-    'PRTYTMPLT'
+    'PRTYTMPLT',
+    'INVPTYTMPL'
   );

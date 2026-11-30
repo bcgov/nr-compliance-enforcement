@@ -4,8 +4,10 @@ import { ComplaintService } from "../complaint/complaint.service";
 import { Attachment, AttachmentType } from "../../types/models/general/attachment";
 import { COMPLAINT_TYPE } from "src/types/models/complaints/complaint-type";
 import { REPORT_TYPE } from "src/types/models/reports/report-type";
-import { getTask, getContinuationReportActivities } from "src/external_api/investigation_data";
+import { getTask, getContinuationReportActivities } from "src/external_api/investigation/investigation_data";
 import { getInvestigationPartyReportData, getPartyReportData } from "src/external_api/party/party_report_data";
+import { InvestigationReportSection } from "src/types/models/reports/export-investigation-parameters";
+import { getInvestigationReportData } from "src/external_api/investigation/investigation_report_data";
 
 @Injectable()
 export class DocumentService {
@@ -106,6 +108,26 @@ export class DocumentService {
       );
       throw new Error(
         `exception: unable to generate ${REPORT_TYPE.PARTY} document: ${partyIdentifier} - error: ${error}`,
+      );
+    }
+  };
+
+  exportInvestigation = async (
+    investigationGuid: string,
+    sections: InvestigationReportSection[],
+    fileName: string,
+    tz: string,
+    token: string,
+  ) => {
+    try {
+      const data = await getInvestigationReportData(token, investigationGuid, sections, tz);
+      return await this.cdogs.generate(fileName, data, REPORT_TYPE.INVESTIGATION);
+    } catch (error) {
+      this.logger.error(
+        `exception: unable to generate ${REPORT_TYPE.INVESTIGATION} document: ${investigationGuid} - error: ${error}`,
+      );
+      throw new Error(
+        `exception: unable to generate ${REPORT_TYPE.INVESTIGATION} document: ${investigationGuid} - error: ${error}`,
       );
     }
   };

@@ -12,6 +12,7 @@ import { ExportTaskInput } from "@/app/types/api-params/export-task-input";
 import { bulkDownload, BulkDownloadProgressCallback, FileWithPresignedUrl } from "@/app/store/reducers/bulk-download";
 import { fetchAttachmentsWithMetadata } from "@/app/common/attachment-utils";
 import { ToggleError } from "@/app/common/toast";
+import { InvestigationReportSection } from "@/app/types/exports/investigation-report-section";
 
 export const generateExportComplaintInputParams = (
   id: string,
@@ -84,6 +85,17 @@ export const generateExportPartyParams = (partyIdentifier: string, partyName: st
   const fileName = `NatSuite_Party_${toFileNamePart(partyName)}_${format(new Date(), "yyMMdd")}.pdf`;
   const tz: string = Intl.DateTimeFormat().resolvedOptions().timeZone;
   return { partyIdentifier, ...(investigationGuid ? { investigationGuid } : {}), fileName, tz };
+};
+
+export const generateExportInvestigationParams = (
+  investigationGuid: string,
+  investigationName: string,
+  sections: InvestigationReportSection[],
+  reportName: string,
+) => {
+  const fileName = `NatSuite_Investigation_${reportName}_${toFileNamePart(investigationName)}_${format(new Date(), "yyMMdd")}.pdf`;
+  const tz: string = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return { investigationGuid, sections, fileName, tz };
 };
 
 //-- this is a janky solution, but as of 2024 it is still the widly
@@ -401,6 +413,37 @@ export const exportParty =
     } catch (error) {
       console.error("Error exporting party:", error);
       ToggleError("Unable to export party");
+      return "error";
+    }
+  };
+
+export const exportInvestigation =
+  (
+    investigationGuid: string,
+    investigationName: string,
+    sections: InvestigationReportSection[],
+    reportName: string,
+  ): ThunkAction<Promise<string | undefined>, RootState, unknown, Action<string>> =>
+  async () => {
+    try {
+      const axiosConfig: AxiosRequestConfig = {
+        responseType: "arraybuffer",
+      };
+
+      axios.defaults.headers.common["Authorization"] = `Bearer ${localStorage.getItem(AUTH_TOKEN)}`;
+
+      const params = generateExportInvestigationParams(investigationGuid, investigationName, sections, reportName);
+
+      const url = `${config.API_BASE_URL}/v1/document/export-investigation`;
+
+      const response = await axios.post(url, params, axiosConfig);
+
+      downloadPdf(response.data, params.fileName, "hidden-export-investigation");
+
+      return "success";
+    } catch (error) {
+      console.error("Error exporting investigation:", error);
+      ToggleError("Unable to export investigation");
       return "error";
     }
   };
