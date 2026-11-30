@@ -20,5 +20,5 @@ WHERE
     'PRKGIRTMPT',
     'TDRTMPLT',
     'PRTYTMPLT',
-    'INVPTYTMPL'
+    'INVTMPL'
   );
