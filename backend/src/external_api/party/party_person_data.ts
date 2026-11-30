@@ -181,10 +181,12 @@ export const buildPersonReport = (
   tz: string,
 ) => {
   const descriptors = buildPersonDescriptors(person, codeMaps);
+  const additionalInformation = [{ label: "Comments", value: person.comments ?? "" }].filter((row) => row.value);
   return {
     identifyingInformation: buildPersonIdentifyingInformation(person, aliases, externalIds, codeMaps, tz),
     hasDescriptors: descriptors.length > 0,
     descriptors,
-    comments: person.comments ?? "",
+    hasAdditionalInformation: additionalInformation.length > 0,
+    additionalInformation,
   };
 };

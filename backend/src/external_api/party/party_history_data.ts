@@ -7,6 +7,7 @@ import {
   partyRoleKey,
   ReportCodeMaps,
   ReportCodeTables,
+  ReportRow,
 } from "src/external_api/party/party_data";
 import { get, post } from "src/external_api/shared_data";
 
@@ -64,14 +65,7 @@ interface HistoryActivity {
 
 export interface HistoryEntry {
   name: string;
-  role: string;
-  dateOpened: string;
-  agency: string;
-  status: string;
-  primaryInvestigator: string;
-  supervisor: string;
-  // "Contravention" (citation) rows, each followed by a "Decision" row when there is one
-  contraventions: Array<{ label: string; value: string }>;
+  rows: ReportRow[];
 }
 
 interface HistoryOfficer {
@@ -135,7 +129,7 @@ const buildContraventionLines = (
     });
   });
 
-// One entry per activity; each contravention decision becomes a Contravention row and a Decision row
+// One entry per activity: its details, then a Contravention row and a Decision row per contravention decision
 const buildHistoryEntries = (
   activities: HistoryActivity[],
   partyReference: string,
@@ -144,18 +138,20 @@ const buildHistoryEntries = (
 ): HistoryEntry[] =>
   activities.map((activity) => ({
     name: activity.name,
-    role: activity.role,
-    dateOpened: activity.dateOpened,
-    agency: activity.agency,
-    status: activity.status,
-    primaryInvestigator: activity.primaryInvestigator,
-    supervisor: activity.supervisor,
-    contraventions: buildContraventionLines(activity.contraventions, partyReference, legislations, codeMaps).flatMap(
-      (line) => [
+    rows: [
+      ...[
+        { label: "Role", value: activity.role },
+        { label: "Date opened", value: activity.dateOpened },
+        { label: "Primary investigator", value: activity.primaryInvestigator },
+        { label: "Supervisor", value: activity.supervisor },
+        { label: "Agency", value: activity.agency },
+        { label: "Status", value: activity.status },
+      ].filter((row) => row.value),
+      ...buildContraventionLines(activity.contraventions, partyReference, legislations, codeMaps).flatMap((line) => [
         { label: "Contravention", value: line.contravention },
         ...(line.decision ? [{ label: "Decision", value: line.decision }] : []),
-      ],
-    ),
+      ]),
+    ],
   }));
 
 // Matches PartyComplianceHistory on the frontend: activities come from the party's case files, sorted by name
