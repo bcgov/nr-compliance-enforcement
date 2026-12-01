@@ -22,6 +22,7 @@ interface InvestigationReportParty {
   aliases?: Array<{ name?: string } | null>;
   contactMethods?: Array<{ typeCode?: string; value?: string; isPrimary?: boolean } | null>;
   addresses?: Array<{
+    addressName: string;
     address?: string;
     city?: string;
     province?: string;
@@ -87,6 +88,7 @@ const investigationPartyFields = `
     isPrimary
   }
   addresses {
+    addressName
     address
     city
     province
@@ -134,6 +136,29 @@ const buildCodeMaps = (codeTables: Record<string, Array<Record<string, string>>>
     ]),
   ),
 });
+
+// Matches hasCompleteAddress on the frontend: an address counts when it has a name, address line 1 and country
+const hasCompleteAddress = (address: NonNullable<InvestigationReportParty["addresses"]>[number]): boolean =>
+  !!(address?.addressName?.trim() && address?.address?.trim() && address?.country?.trim());
+
+// Matches isPartyIncomplete on the parties tab (getPartyMissingFields on the frontend): missing a field needed
+// before an enforcement action can be logged
+const isIncomplete = (party: InvestigationReportParty): boolean => {
+  if (party.person) {
+    return !party.person.firstName || !party.person.lastName || !party.person.dateOfBirth;
+  }
+  if (party.business) {
+    return !party.business.name?.trim() || !(party.addresses ?? []).some(hasCompleteAddress);
+  }
+  return false;
+};
+
+// The party's name followed by its parties tab badges, e.g. "SMITH, John (Incomplete) (Published)"
+const buildPartyTitle = (party: InvestigationReportParty): string => {
+  // Carbone formatters can't output parentheses, so the badge text is added here
+  const badges = [isIncomplete(party) ? "(Incomplete)" : "", isPublished(party) ? "(Published)" : ""];
+  return [getPartyName(party), ...badges].filter(Boolean).join(" ");
+};
 
 // Matches the parties tab: a published person has a person reference, a published business has a party reference
 const isPublished = (party: InvestigationReportParty): boolean =>
@@ -214,8 +239,7 @@ const buildPartyGroups = (parties: InvestigationReportParty[], codeMaps: Investi
       parties: [...roleParties]
         .sort((left, right) => getPartyName(left).localeCompare(getPartyName(right)))
         .map((party) => ({
-          // Carbone formatters can't output parentheses, so the Published badge text is added here
-          title: isPublished(party) ? `${getPartyName(party)} (Published)` : getPartyName(party),
+          title: buildPartyTitle(party),
           rows: party.person ? buildPersonRows(party, codeMaps) : buildBusinessRows(party, codeMaps),
         })),
     }));

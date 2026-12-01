@@ -121,7 +121,6 @@ const PartiesList: React.FC<Props> = ({
   const isPartyIncomplete = (party: InvestigationParty | InspectionParty): boolean => {
     if (!isInvestigation) return false;
     const invParty = party as InvestigationParty;
-    if (invParty.partyAssociationRole !== "PTYOFINTRST") return false;
     return getPartyMissingFields(invParty).length > 0;
   };
 
