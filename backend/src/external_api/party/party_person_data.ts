@@ -1,4 +1,5 @@
 import { format, toZonedTime } from "date-fns-tz";
+import { formatDateInTimeZone } from "src/common/methods";
 import { describeCode, ReportCodeMaps, ReportRow } from "src/external_api/party/party_data";
 
 const OTHER_CODE = "OTH";
@@ -75,7 +76,7 @@ export const personReportFields = `
 // Whole years between a yyyy-MM-dd date of birth and today in the user's time zone
 const calculateAgeYears = (dateOfBirth: string, tz: string): number => {
   const [birthYear, birthMonth, birthDay] = dateOfBirth.split("-").map(Number);
-  const [year, month, day] = format(toZonedTime(new Date(), tz), "yyyy-MM-dd", { timeZone: tz }).split("-").map(Number);
+  const [year, month, day] = formatDateInTimeZone(new Date().toISOString(), tz).split("-").map(Number);
 
   let age = year - birthYear;
   if (month < birthMonth || (month === birthMonth && day < birthDay)) {

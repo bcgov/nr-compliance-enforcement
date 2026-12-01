@@ -3,7 +3,7 @@ import { Response } from "express";
 import { DocumentService } from "./document.service";
 import { JwtRoleGuard } from "../../auth/jwtrole.guard";
 import { ApiTags } from "@nestjs/swagger";
-import { coreRoles } from "../../enum/role.enum";
+import { coreRoles, Role } from "../../enum/role.enum";
 import { Roles } from "../../auth/decorators/roles.decorator";
 import { Token } from "../../auth/decorators/token.decorator";
 import { ExportComplaintParameters } from "../../types/models/reports/export-complaint-parameters";
@@ -110,7 +110,7 @@ export class DocumentController {
   }
 
   @Post("/export-party")
-  @Roles(coreRoles)
+  @Roles(coreRoles, Role.PARTY_ACCESS)
   async exportParty(@Body() model: ExportPartyParameters, @Token() token: string, @Res() res: Response): Promise<void> {
     const { partyIdentifier, investigationGuid, fileName, tz } = model;
     try {
