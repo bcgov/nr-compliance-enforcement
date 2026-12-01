@@ -1,5 +1,8 @@
 name: PR Validate
 
+permissions:
+  pull-requests: write
+
 on:
   pull_request:
     types: [edited, opened, synchronize, reopened, ready_for_review]
