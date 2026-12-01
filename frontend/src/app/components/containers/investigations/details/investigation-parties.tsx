@@ -3,7 +3,7 @@ import { useAppDispatch } from "@/app/hooks/hooks";
 import { openModal } from "@/app/store/reducers/app";
 import { SAVE_CONFIRM } from "@/app/types/modal/modal-types";
 import { Investigation, InvestigationParty } from "@/generated/graphql";
-import { FC, useCallback, useMemo } from "react";
+import { FC, useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "react-bootstrap";
 import { useQuery } from "@tanstack/react-query";
@@ -15,6 +15,7 @@ import { ToggleError, ToggleSuccess } from "@/app/common/toast";
 import { CaseActivities } from "@/app/constants/case-activities";
 import { useInvestigationReadOnly } from "../hooks/use-investigation-read-only";
 import { useUpdatePartyFromSharedParty } from "../hooks/use-update-party-from-shared-party";
+import { exportInvestigation } from "@/app/store/reducers/documents-thunks";
 
 interface InvestigationPartiesProps {
   investigationGuid: string;
@@ -45,6 +46,14 @@ export const InvestigationParties: FC<InvestigationPartiesProps> = ({ investigat
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const isReadOnly = useInvestigationReadOnly(investigationGuid);
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+
+  // Disabled while the PDF generates so a double-click doesn't download two copies
+  const handleExportClick = async () => {
+    setIsExporting(true);
+    await dispatch(exportInvestigation(investigationGuid, investigationData?.name ?? "", ["parties"], "Parties"));
+    setIsExporting(false);
+  };
 
   const removePartyMutation = useGraphQLMutation(REMOVE_PARTY_FROM_INVESTIGATION_MUTATION, {
     onSuccess: () => {
@@ -190,6 +199,18 @@ export const InvestigationParties: FC<InvestigationPartiesProps> = ({ investigat
           <h2 className="mb-0">Parties</h2>
         </div>
         <div className="col-auto">
+          {/* Not disabled when read-only: closed investigations can still be exported */}
+          <Button
+            id="export-parties-button"
+            variant="outline-primary"
+            size="sm"
+            className="me-2"
+            onClick={handleExportClick}
+            disabled={isExporting}
+          >
+            <i className="bi bi-file-earmark-pdf me-1" /> {/**/}
+            Export
+          </Button>
           <Button
             id="add-party-button"
             variant="primary"
