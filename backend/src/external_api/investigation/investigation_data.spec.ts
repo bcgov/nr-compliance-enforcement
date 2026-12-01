@@ -38,8 +38,24 @@ const publishedPerson = {
     { typeCode: "PHONE", value: "2505551234", isPrimary: true },
   ],
   addresses: [
-    { address: "9 Mill Rd", city: "Duncan", province: "BC", postalCode: "V9L 1A1", country: "CA", isPrimary: false },
-    { address: "1 Main St", city: "Victoria", province: "BC", postalCode: "V8V 1A1", country: "CA", isPrimary: true },
+    {
+      addressName: "Cabin",
+      address: "9 Mill Rd",
+      city: "Duncan",
+      province: "BC",
+      postalCode: "V9L 1A1",
+      country: "CA",
+      isPrimary: false,
+    },
+    {
+      addressName: "Home",
+      address: "1 Main St",
+      city: "Victoria",
+      province: "BC",
+      postalCode: "V8V 1A1",
+      country: "CA",
+      isPrimary: true,
+    },
   ],
   person: { personReference: "PERSON-1", firstName: "John", lastName: "Smith", dateOfBirth: "1980-05-01" },
   business: null,
@@ -62,7 +78,7 @@ const localBusiness = {
   partyAssociationRole: "PTYOFINTRST",
   aliases: [{ name: "Acme Outfitters" }],
   contactMethods: [],
-  // No primary address: the first one is used
+  // No primary address: the first one is used. It has no address name, so it doesn't count toward a complete profile
   addresses: [
     { address: "5 Dock St", city: "Sidney", province: "BC", postalCode: null, country: "CA", isPrimary: false },
   ],
@@ -191,8 +207,8 @@ describe("investigation report data", () => {
       expect(
         report.partyGroups.map((group) => ({ role: group.role, titles: group.parties.map((p) => p.title) })),
       ).toEqual([
-        { role: "Parties of interest (2)", titles: ["Acme Ltd", "SMITH, John (Published)"] },
-        { role: "Witnesses (1)", titles: ["ZED, Bob"] },
+        { role: "Parties of interest (2)", titles: ["Acme Ltd (Incomplete)", "SMITH, John (Published)"] },
+        { role: "Witnesses (1)", titles: ["ZED, Bob (Incomplete)"] },
       ]);
     });
 
@@ -229,14 +245,14 @@ describe("investigation report data", () => {
       const report = await getInvestigationReportData(TOKEN, "INV-1", ["parties"], TZ);
       const zed = report.partyGroups[1].parties[0];
 
-      expect(zed).toEqual({ title: "ZED, Bob", rows: [{ label: "Age range", value: "19 to 30" }] });
+      expect(zed).toEqual({ title: "ZED, Bob (Incomplete)", rows: [{ label: "Age range", value: "19 to 30" }] });
     });
 
     it("shows an organization's doing business as and its first address when none is primary", async () => {
       mockResponses(investigation);
 
       const report = await getInvestigationReportData(TOKEN, "INV-1", ["parties"], TZ);
-      const acme = report.partyGroups[0].parties.find((party) => party.title === "Acme Ltd");
+      const acme = report.partyGroups[0].parties.find((party) => party.title === "Acme Ltd (Incomplete)");
 
       expect(acme.rows).toEqual([
         { label: "Doing business as", value: "Acme Outfitters" },
@@ -253,7 +269,39 @@ describe("investigation report data", () => {
       const report = await getInvestigationReportData(TOKEN, "INV-1", ["parties"], TZ);
       const titles = report.partyGroups.flatMap((group) => group.parties.map((party) => party.title));
 
-      expect(titles).toEqual(["Acme Ltd (Published)", "ZED, Bob"]);
+      expect(titles).toEqual(["Acme Ltd (Incomplete) (Published)", "ZED, Bob (Incomplete)"]);
+    });
+
+    it("marks a person incomplete without a first name, last name or date of birth, whatever their role", async () => {
+      const complete = { ...localPerson, person: { ...localPerson.person, dateOfBirth: "1990-01-01" } };
+      const noFirstName = { ...complete, partyIdentifier: "P-A", person: { ...complete.person, firstName: null } };
+      const noLastName = { ...complete, partyIdentifier: "P-B", person: { ...complete.person, lastName: null } };
+      const noDateOfBirth = { ...complete, partyIdentifier: "P-C", person: { ...complete.person, dateOfBirth: null } };
+      mockResponses({ ...investigation, parties: [complete, noFirstName, noLastName, noDateOfBirth] });
+
+      const report = await getInvestigationReportData(TOKEN, "INV-1", ["parties"], TZ);
+      const titles = report.partyGroups.flatMap((group) => group.parties.map((party) => party.title));
+
+      // All witnesses: incomplete applies to every role, not just parties of interest
+      expect(report.partyGroups.map((group) => group.role)).toEqual(["Witnesses (4)"]);
+      expect(titles).toEqual(["Bob (Incomplete)", "ZED (Incomplete)", "ZED, Bob", "ZED, Bob (Incomplete)"]);
+    });
+
+    it("marks an organization incomplete without a legal name or an address with a name, address line and country", async () => {
+      const completeAddress = { addressName: "Office", address: "5 Dock St", country: "CA", isPrimary: true };
+      const complete = { ...localBusiness, addresses: [completeAddress] };
+      const noCountry = {
+        ...complete,
+        partyIdentifier: "B-A",
+        business: { ...complete.business, name: "Beta Ltd" },
+        addresses: [{ ...completeAddress, country: null }],
+      };
+      mockResponses({ ...investigation, parties: [complete, noCountry] });
+
+      const report = await getInvestigationReportData(TOKEN, "INV-1", ["parties"], TZ);
+      const titles = report.partyGroups.flatMap((group) => group.parties.map((party) => party.title));
+
+      expect(titles).toEqual(["Acme Ltd", "Beta Ltd (Incomplete)"]);
     });
   });
 });
