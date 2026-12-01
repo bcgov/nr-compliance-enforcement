@@ -45,13 +45,15 @@ export function generateNewComplaintEmailBody(params: GenerateNewComplaintEmailP
       "Some files were too large to attach or could not be retrieved. You can view all files on the complaint in NatSuite.",
   });
 
+  const linkNote = complaintUrl ? "<p>You can view and manage the complaint in NatSuite using the link above.</p>" : "";
+
   return `<p>Hello,</p>
 <p>A new ${escapeHtml(
     complaintTypeDescription,
   )} complaint ${complaintReference} has been submitted through the online complaint form and added to NatSuite.</p>
 ${generateDetailsTable(details)}
 ${attachmentSection}
-${complaintUrl ? `<p>You can view and manage the complaint in NatSuite using the link above.</p>` : ""}
+${linkNote}
 ${generateFooter(supportEmail)}`;
 }
 
@@ -97,9 +99,8 @@ ${rows}
 }
 
 function generateFooter(supportEmail?: string): string {
-  return `<p>Please note this is an automated email from NatSuite.${
-    supportEmail ? ` If you need technical support, please contact ${escapeHtml(supportEmail)}.` : ""
-  }</p>
+  const supportNote = supportEmail ? ` If you need technical support, please contact ${escapeHtml(supportEmail)}.` : "";
+  return `<p>Please note this is an automated email from NatSuite.${supportNote}</p>
 `;
 }
 
@@ -117,11 +118,12 @@ function generateAttachmentSection(
     return "";
   }
 
+  const notAttachedSuffix = ` <em>- ${notAttachedLabel}</em>`;
   const items = attachments
-    .map(
-      ({ name, size, attached }) =>
-        `  <li>${escapeHtml(name)} (${escapeHtml(size)})${attached ? "" : ` <em>- ${notAttachedLabel}</em>`}</li>`,
-    )
+    .map(({ name, size, attached }) => {
+      const suffix = attached ? "" : notAttachedSuffix;
+      return `  <li>${escapeHtml(name)} (${escapeHtml(size)})${suffix}</li>`;
+    })
     .join("\n");
 
   const missingFilesNote = attachments.some((attachment) => !attachment.attached) ? `<p>${notAttachedNote}</p>` : "";
