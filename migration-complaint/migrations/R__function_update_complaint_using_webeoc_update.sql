@@ -96,7 +96,7 @@ BEGIN
      and ach.operation_type = 'I';
     
      if ((_update_violation_code <> _original_violation_type_code) and (_update_violation_code <> _current_violation_type_code)) then 
-	    if _update_violation_code = 'WASTE' OR _update_violation_code = 'PESTICDE' then
+	    if _update_violation_code IN ('WASTE', 'PESTICDE', 'UNAUTHORIZ') then
         UPDATE complaint.complaint
         SET    owned_by_agency_code_ref = 'EPO'
         WHERE  complaint_identifier = _complaint_identifier;

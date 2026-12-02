@@ -18,6 +18,8 @@ import { HttpsProxyAgent } from "https-proxy-agent";
 
 const httpsProxyAgent = process.env.HTTPS_PROXY ? new HttpsProxyAgent(process.env.HTTPS_PROXY) : undefined;
 
+const CEEB_VIOLATION_TYPES = new Set(["Waste", "Unauthorized Waste Discharge", "Pesticide", "Pesticides"]);
+
 @Injectable()
 export class WebEocScheduler {
   private cookie: string;
@@ -306,15 +308,14 @@ export class WebEocScheduler {
     }
   }
 
-  // Filter the complaints to only include complaints with a given flag (indicating the type of data: complaint, update, action taken, etc), or complaints where the violation type is Waste or Pesticide (which
-  // are complaints needed for CEEB (where the violation type is waste or pesticide, accross all regions)
+  // Filter the complaints to only include complaints with a given flag (indicating the type of data: complaint, update, action taken, etc), or complaints with a CEEB violation type
+  // (waste, unauthorized waste discharge or pesticides, which CEEB needs across all regions)
   private _filterComplaints(complaints: any[], flagName: string) {
     return complaints.filter((complaint: any) => {
       if (flagName === WEBEOC_FLAGS.COMPLAINTS) {
         return (
           complaint.flag_COS === "Yes" ||
-          complaint.violation_type === "Waste" ||
-          complaint.violation_type === "Pesticide" ||
+          CEEB_VIOLATION_TYPES.has(complaint.violation_type) ||
           (complaint.flag_COS !== "Yes" &&
             Date.parse(`${complaint.created_by_datetime} PST`) > Date.parse(process.env.WEBEOC_DATE_FILTER))
         ); // 2025-01-01T08:00:00Z is midnight PST
