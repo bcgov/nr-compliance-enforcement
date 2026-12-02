@@ -160,10 +160,7 @@ export const formatLegislationText = (legislation: ContraventionLegislation | un
     }
   }
 
-  return lines
-    .filter((line) => line)
-    .join("\n")
-    .replace(LEGISLATION_MARKUP, "\n");
+  return lines.filter(Boolean).join("\n").replace(LEGISLATION_MARKUP, "\n");
 };
 
 // Legislation (with ancestors, for citations and text) by guid, fetched in one query
