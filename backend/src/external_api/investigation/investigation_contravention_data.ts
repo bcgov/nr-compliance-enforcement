@@ -13,6 +13,11 @@ const CODE_ADMINISTRATIVE_PENALTY = "ADPN";
 
 const LEGISLATION_TYPE_ACT = "ACT";
 const LEGISLATION_TYPE_REGULATION = "REG";
+const LEGISLATION_TYPE_SECTION = "SEC";
+const LEGISLATION_TYPE_SUBSECTION = "SUBSEC";
+
+// <br> and <hr> formatting markers in legislation text (handles both <br/> and <br> formats)
+const LEGISLATION_MARKUP = /<(?:br|hr)\s*\/?>/gi;
 
 interface ContraventionEnforcementAction {
   enforcementActionCode?: { enforcementActionCode?: string } | null;
@@ -48,11 +53,17 @@ export interface ContraventionGroup {
   contraventions: Array<{ title: string; rows: ReportRow[] }>;
 }
 
-export interface ContraventionLegislation {
+interface ContraventionLegislationNode {
   legislationTypeCode?: string;
-  fullCitation?: string;
+  citation?: string;
   sectionTitle?: string;
-  ancestors?: Array<{ legislationTypeCode?: string; sectionTitle?: string } | null>;
+  alternateText?: string;
+  legislationText?: string;
+}
+
+export interface ContraventionLegislation extends ContraventionLegislationNode {
+  fullCitation?: string;
+  ancestors?: Array<ContraventionLegislationNode | null>;
 }
 
 // Code tables the contraventions section needs: decision types and each decision type's statuses
@@ -118,7 +129,44 @@ export const formatLegislationCitation = (legislation: ContraventionLegislation 
   return isRegulation ? `${actName}, ${citation}` : citation;
 };
 
-// Legislation (with ancestors, for citations) by guid, fetched in one query
+const getNodeText = (node: ContraventionLegislationNode): string => node.alternateText ?? node.legislationText ?? "";
+
+// A subsection without a citation is numbered (1), matching getNodeCitation on the frontend
+const getNodeCitation = (node: ContraventionLegislationNode): string =>
+  node.citation || (node.legislationTypeCode === LEGISLATION_TYPE_SUBSECTION ? "1" : "");
+
+// Matches LegislationDisplay on the contraventions tab (buildLegislationDisplayParts on the frontend), without the
+// citation heading: the section title, then one line per node below the section. Formatting markers become line breaks
+export const formatLegislationText = (legislation: ContraventionLegislation | undefined): string => {
+  if (!legislation) return "";
+  // Ancestors are returned nearest-first; reverse so the chain runs from the act down to the target
+  const ancestors = (legislation.ancestors ?? []).filter((node): node is ContraventionLegislationNode => node != null);
+  ancestors.reverse();
+  const chain = [...ancestors, legislation];
+
+  const lines: string[] = [];
+  let section: ContraventionLegislationNode | undefined;
+  for (const node of chain) {
+    if (node.legislationTypeCode === LEGISLATION_TYPE_SECTION) {
+      section = node;
+      lines.push(node.sectionTitle ?? getNodeText(node));
+      // The title is the first line, so the text needs its own line (same as the contraventions tab)
+      if (node.sectionTitle && getNodeText(node)) {
+        lines.push(getNodeText(node));
+      }
+    } else if (section) {
+      const citation = getNodeCitation(node);
+      lines.push(citation ? `(${citation}) ${getNodeText(node)}` : getNodeText(node));
+    }
+  }
+
+  return lines
+    .filter((line) => line)
+    .join("\n")
+    .replace(LEGISLATION_MARKUP, "\n");
+};
+
+// Legislation (with ancestors, for citations and text) by guid, fetched in one query
 export const fetchLegislations = async (
   token: string,
   legislationGuids: string[],
@@ -135,10 +183,16 @@ export const fetchLegislations = async (
       ) => `legislation_${index}: legislation(legislationGuid: ${JSON.stringify(guid)}, includeAncestors: true) {
         legislationTypeCode
         fullCitation
+        citation
         sectionTitle
+        alternateText
+        legislationText
         ancestors {
           legislationTypeCode
+          citation
           sectionTitle
+          alternateText
+          legislationText
         }
       }`,
     )
@@ -197,8 +251,9 @@ const getDecisionStatus = (action: ContraventionEnforcementAction, codeMaps: Con
   }
 };
 
-// One table per contravention: date and community, then a Decision row for each of this party's decisions, with the
-// decision status in parentheses when the decision type has one (as on the contraventions tab)
+// One table per contravention: the contravention text, date and community, then a Decision row for each of this
+// party's decisions, with the decision status in parentheses when the decision type has one (as on the contraventions
+// tab)
 const buildContraventionTable = (
   contravention: InvestigationReportContravention,
   partyGuid: string | null,
@@ -218,9 +273,11 @@ const buildContraventionTable = (
       return { label: "Decision", value: status ? `${decision} (${status})` : decision };
     });
 
+  const legislation = legislations.get(contravention.legislationIdentifierRef);
   return {
-    title: formatLegislationCitation(legislations.get(contravention.legislationIdentifierRef)),
+    title: formatLegislationCitation(legislation),
     rows: [
+      { label: "Contravention text", value: formatLegislationText(legislation) },
       // The contravention date is date-only; take the date part as-is so it never shifts with the time zone
       { label: "Date of contravention", value: contravention.date ? contravention.date.split("T")[0] : "" },
       { label: "Community", value: communityName(contravention.community) },
