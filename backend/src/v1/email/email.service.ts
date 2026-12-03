@@ -36,7 +36,7 @@ import {
 } from "./new-complaint-notification";
 import { FeatureFlagService } from "../../v1/feature_flag/feature_flag.service";
 import { SendInvestigationCollaboratorEmailDto } from "../../v1/email/dto/send_investigation_collaborator_email.dto";
-import { getInvestigationByGuid } from "../../external_api/investigation_data";
+import { getInvestigationByGuid } from "../../external_api/investigation/investigation_data";
 import {
   GenerateInvestigationCollaboratorEmailParams,
   generateInvestigationCollaboratorEmailBody,

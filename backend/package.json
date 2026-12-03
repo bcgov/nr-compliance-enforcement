@@ -1,6 +1,6 @@
 {
   "name": "nr-compliance-enforcement",
-  "version": "3.0.44",
+  "version": "3.0.48",
   "description": "BCGov devops quickstart. For reference, testing and new projects.",
   "main": "index.js",
   "scripts": {
@@ -183,7 +183,7 @@
     },
     "test-exclude": {
       "minimatch": "^11.0.0",
-      "glob": "^7.2.3"
+      "glob": "^14.0.3"
     },
     "jws": "3.2.3",
     "glob": ">=10.5.0",
