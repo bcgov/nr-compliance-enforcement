@@ -1,12 +1,14 @@
 jest.mock("src/external_api/shared_data", () => ({
   get: jest.fn(),
+  post: jest.fn(),
   getCosGeoOrgUnitCommunities: jest.fn(),
 }));
 
-import { get, getCosGeoOrgUnitCommunities } from "src/external_api/shared_data";
+import { get, getCosGeoOrgUnitCommunities, post } from "src/external_api/shared_data";
 import { getInvestigationReportData } from "src/external_api/investigation/investigation_report_data";
 
 const mockGet = get as jest.Mock;
+const mockPost = post as jest.Mock;
 const mockGetCommunities = getCosGeoOrgUnitCommunities as jest.Mock;
 
 const TOKEN = "token";
@@ -25,6 +27,52 @@ const codeTables = {
     // Same role code for inspections, with a different description: must not be used for an investigation
     { partyAssociationRole: "WITNESS", caseActivityTypeCode: "INSPECTION", shortDescription: "Inspection witness" },
   ],
+};
+
+const contraventionCodeTables = {
+  enforcementActionCodes: [
+    { enforcementActionCode: "FDVT", shortDescription: "Violation ticket" },
+    { enforcementActionCode: "ORDR", shortDescription: "Order" },
+    { enforcementActionCode: "WARN", shortDescription: "Warning" },
+  ],
+  ticketOutcomeCodes: [{ ticketOutcomeCode: "PAID", shortDescription: "Paid" }],
+  sanctionStatusCodes: [],
+  orderStatusCodes: [{ orderStatusCode: "ISSUED", shortDescription: "Issued" }],
+  courtProsecutionStatusCodes: [],
+  administrativePenaltyStatusCodes: [],
+};
+
+// Ancestors are nearest-first, as the legislation query returns them
+const legislations: Record<string, unknown> = {
+  // A paragraph of an act: the subsection has no citation, so it is numbered (1)
+  "LEG-1": {
+    legislationTypeCode: "PAR",
+    fullCitation: "s. 9(1)(a)",
+    citation: "a",
+    legislationText: "at a time not within the open season",
+    ancestors: [
+      {
+        legislationTypeCode: "SUBSEC",
+        citation: null,
+        legislationText: "A person must not hunt wildlife<br/>out of season",
+      },
+      {
+        legislationTypeCode: "SEC",
+        sectionTitle: "Hunting out of season",
+        legislationText: "Applies to all wildlife.",
+      },
+      { legislationTypeCode: "PART", citation: "2", sectionTitle: "Hunting" },
+      { legislationTypeCode: "ACT", sectionTitle: "Wildlife Act" },
+    ],
+  },
+  // A section of a regulation: the citation gets the act in front, and the section's alternate text is used
+  "LEG-2": {
+    legislationTypeCode: "SEC",
+    fullCitation: "Hunting Regulation, s. 33",
+    alternateText: "Open seasons",
+    legislationText: "Original text",
+    ancestors: [{ legislationTypeCode: "REG" }, { legislationTypeCode: "ACT", sectionTitle: "Wildlife Act" }],
+  },
 };
 
 const publishedPerson = {
@@ -94,13 +142,63 @@ const investigation = {
   parties: [localPerson, publishedPerson, localBusiness],
 };
 
+// The contravention dates are date-only; midnight UTC would be the day before in Regina if converted
+const ticketedContravention = {
+  contraventionIdentifier: "CONTRAVENTION-1",
+  legislationIdentifierRef: "LEG-1",
+  date: "2026-05-01T00:00:00.000Z",
+  community: "SID",
+  investigationParty: [
+    {
+      partyIdentifier: "PARTY-1",
+      enforcementActions: [
+        { enforcementActionCode: { enforcementActionCode: "FDVT" }, ticket: { ticketOutcomeCode: "PAID" } },
+        { enforcementActionCode: { enforcementActionCode: "WARN" } },
+      ],
+    },
+    {
+      partyIdentifier: "PARTY-3",
+      enforcementActions: [{ enforcementActionCode: { enforcementActionCode: "ORDR" }, orderStatusCode: "ISSUED" }],
+    },
+  ],
+};
+
+const earlierContravention = {
+  contraventionIdentifier: "CONTRAVENTION-2",
+  legislationIdentifierRef: "LEG-2",
+  date: "2026-04-01T00:00:00.000Z",
+  community: "VIC",
+  investigationParty: [{ partyIdentifier: "PARTY-1", enforcementActions: [] }],
+};
+
+// No parties: listed under the unknown party
+const unknownPartyContravention = {
+  contraventionIdentifier: "CONTRAVENTION-3",
+  legislationIdentifierRef: "LEG-2",
+  date: "2026-06-01T00:00:00.000Z",
+  community: null,
+  investigationParty: [],
+};
+
+const investigationWithContraventions = {
+  ...investigation,
+  contraventions: [ticketedContravention, earlierContravention, unknownPartyContravention],
+};
+
 // Answers the investigation query and the officer lookup
 const mockResponses = (investigationResponse: unknown) => {
   mockGet.mockImplementation(async (_token: string, { query }: { query: string }) => {
     if (query.includes("appUsersByGuids")) {
       return { data: { appUsersByGuids: [{ firstName: "Ann", lastName: "Officer" }] } };
     }
-    return { data: { getInvestigation: investigationResponse, ...codeTables } };
+    return { data: { getInvestigation: investigationResponse, ...codeTables, ...contraventionCodeTables } };
+  });
+  // Answers the legislation lookup, one aliased block per legislation guid
+  mockPost.mockImplementation(async (_token: string, { query }: { query: string }) => {
+    const blocks = [...query.matchAll(/(legislation_\d+): legislation\(legislationGuid: "([^"]+)"/g)];
+    return {
+      response: { data: { data: Object.fromEntries(blocks.map(([, alias, guid]) => [alias, legislations[guid]])) } },
+    };
   });
 };
 
@@ -110,6 +208,7 @@ describe("investigation report data", () => {
   beforeEach(() => {
     jest.useFakeTimers({ now: NOW });
     mockGet.mockReset();
+    mockPost.mockReset();
     mockGetCommunities.mockReset();
     mockGetCommunities.mockResolvedValue([
       { code: "SID", name: "Sidney" },
@@ -302,6 +401,119 @@ describe("investigation report data", () => {
       const titles = report.partyGroups.flatMap((group) => group.parties.map((party) => party.title));
 
       expect(titles).toEqual(["Acme Ltd", "Beta Ltd (Incomplete)"]);
+    });
+  });
+
+  describe("contraventions section", () => {
+    it("is left out, without querying contraventions, when not requested", async () => {
+      mockResponses(investigation);
+
+      const report = await getInvestigationReportData(TOKEN, "INV-1", ["parties"], TZ);
+
+      expect(report.includeContraventions).toBe(false);
+      expect(report.hasContraventions).toBe(false);
+      expect(report.contraventionGroups).toEqual([]);
+      const [investigationQuery] = queriesSent();
+      expect(investigationQuery).not.toContain("contraventions {");
+      expect(investigationQuery).not.toContain("enforcementActionCodes");
+      expect(mockPost).not.toHaveBeenCalled();
+    });
+
+    it("flags an investigation with no contraventions so the template can say so", async () => {
+      mockResponses({ ...investigation, contraventions: [] });
+
+      const report = await getInvestigationReportData(TOKEN, "INV-1", ["contraventions"], TZ);
+
+      expect(report.includeContraventions).toBe(true);
+      expect(report.hasContraventions).toBe(false);
+      expect(report.contraventionGroups).toEqual([]);
+      expect(mockPost).not.toHaveBeenCalled();
+    });
+
+    it("groups contraventions by party of interest sorted by name, then the unknown party, in date order", async () => {
+      mockResponses(investigationWithContraventions);
+
+      const report = await getInvestigationReportData(TOKEN, "INV-1", ["contraventions"], TZ);
+
+      expect(report.hasContraventions).toBe(true);
+      expect(
+        report.contraventionGroups.map((group) => ({
+          party: group.party,
+          titles: group.contraventions.map((contravention) => contravention.title),
+        })),
+      ).toEqual([
+        // An organization's aliases follow its name, as on the contraventions tab; the witness has no contraventions
+        { party: "Acme Ltd (Acme Outfitters) (Incomplete)", titles: ["s. 9(1)(a)"] },
+        { party: "SMITH, John (Published)", titles: ["Wildlife Act, Hunting Regulation, s. 33", "s. 9(1)(a)"] },
+        { party: "Unknown party", titles: ["Wildlife Act, Hunting Regulation, s. 33"] },
+      ]);
+    });
+
+    it("shows the contravention text, date, community and each of the party's decisions with its status", async () => {
+      mockResponses(investigationWithContraventions);
+
+      const report = await getInvestigationReportData(TOKEN, "INV-1", ["contraventions"], TZ);
+      const smith = report.contraventionGroups.find((group) => group.party === "SMITH, John (Published)");
+
+      expect(smith.contraventions[1].rows).toEqual([
+        {
+          label: "Contravention text",
+          // The section title, its text, then each level below the section; <br/> becomes a line break
+          value:
+            "Hunting out of season\nApplies to all wildlife.\n(1) A person must not hunt wildlife\nout of season\n" +
+            "(a) at a time not within the open season",
+        },
+        // Date-only, so not shifted into the user's time zone
+        { label: "Date of contravention", value: "2026-05-01" },
+        { label: "Community", value: "Sidney" },
+        // A decision with no status shows the decision alone
+        { label: "Decision", value: "Violation ticket (Paid)" },
+        { label: "Decision", value: "Warning" },
+      ]);
+    });
+
+    it("shows only the decisions of the party the contravention is listed under", async () => {
+      mockResponses(investigationWithContraventions);
+
+      const report = await getInvestigationReportData(TOKEN, "INV-1", ["contraventions"], TZ);
+      const acme = report.contraventionGroups[0];
+
+      expect(acme.contraventions[0].rows.filter((row) => row.label === "Decision")).toEqual([
+        { label: "Decision", value: "Order (Issued)" },
+      ]);
+    });
+
+    it("uses the alternate text and leaves out empty values", async () => {
+      mockResponses(investigationWithContraventions);
+
+      const report = await getInvestigationReportData(TOKEN, "INV-1", ["contraventions"], TZ);
+      const unknownParty = report.contraventionGroups.find((group) => group.party === "Unknown party");
+
+      // No community and no decisions
+      expect(unknownParty.contraventions[0].rows).toEqual([
+        { label: "Contravention text", value: "Open seasons" },
+        { label: "Date of contravention", value: "2026-06-01" },
+      ]);
+    });
+
+    it("fetches each legislation once, as a POST", async () => {
+      mockResponses(investigationWithContraventions);
+
+      await getInvestigationReportData(TOKEN, "INV-1", ["contraventions"], TZ);
+
+      expect(mockPost).toHaveBeenCalledTimes(1);
+      const [[, { query }]] = mockPost.mock.calls;
+      expect(query.match(/"LEG-1"/g)).toHaveLength(1);
+      expect(query.match(/"LEG-2"/g)).toHaveLength(1);
+    });
+
+    it("throws when the legislation lookup fails", async () => {
+      mockResponses(investigationWithContraventions);
+      mockPost.mockResolvedValue({ error: new Error("Network down") });
+
+      await expect(getInvestigationReportData(TOKEN, "INV-1", ["contraventions"], TZ)).rejects.toThrow(
+        "Request failed while fetching legislation: Network down",
+      );
     });
   });
 });

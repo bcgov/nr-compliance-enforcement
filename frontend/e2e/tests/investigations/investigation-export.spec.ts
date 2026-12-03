@@ -4,14 +4,14 @@ import { STORAGE_STATE_BY_ROLE } from "../../utils/authConfig";
 import { enterDateTimeInDatePicker, openUpdateStatusModal, selectItemById, waitForSpinner } from "../../utils/helpers";
 
 /**
- * Tests for exporting an investigation's parties to PDF from the Parties tab.
+ * Tests for exporting an investigation's parties and contraventions to PDF from the Parties and Contraventions tabs.
  *
  * Runs serially:
- *  - the parties of a seeded open investigation are exported
+ *  - the parties and contraventions of a seeded open investigation are exported
  *  - an investigation is created and closed
- *  - the parties of the closed investigation are exported (Add party is disabled, Export is not)
+ *  - the parties and contraventions of the closed investigation are exported (Add is disabled, Export is not)
  */
-test.describe("Export Investigation Parties Functionality", () => {
+test.describe("Export Investigation Functionality", () => {
   test.use({ storageState: STORAGE_STATE_BY_ROLE.COS });
   test.describe.configure({ mode: "serial" }); // Ensure tests run in order
 
@@ -21,8 +21,8 @@ test.describe("Export Investigation Parties Functionality", () => {
   // Shared across the serial tests so the closed investigation tests operate on the same investigation
   let closedInvestigationUrl: string;
 
-  const expectedFileName = (investigationName: string) =>
-    `NatSuite_Investigation_Parties_${investigationName}_${format(new Date(), "yyMMdd")}.pdf`;
+  const expectedFileName = (reportName: string, investigationName: string) =>
+    `NatSuite_Investigation_${reportName}_${investigationName}_${format(new Date(), "yyMMdd")}.pdf`;
 
   // The investigation's name as shown in the header ("Investigation #INV26-000003")
   const getInvestigationName = async (page: Page): Promise<string> => {
@@ -31,9 +31,9 @@ test.describe("Export Investigation Parties Functionality", () => {
     return (await header.innerText()).replace("Investigation #", "").trim();
   };
 
-  // Clicks Export on the Parties tab and checks the downloaded file name; the button is re-enabled once the PDF has downloaded
-  const exportAndCheckFileName = async (page: Page, fileName: string) => {
-    const exportButton = page.locator("#export-parties-button");
+  // Clicks Export on the tab and checks the downloaded file name; the button is re-enabled once the PDF has downloaded
+  const exportAndCheckFileName = async (page: Page, exportButtonId: string, fileName: string) => {
+    const exportButton = page.locator(`#${exportButtonId}`);
 
     // Start waiting for download before clicking. Note no await.
     const downloadPromise = page.waitForEvent("download");
@@ -52,7 +52,7 @@ test.describe("Export Investigation Parties Functionality", () => {
     const investigationName = await getInvestigationName(page);
     await page.locator("#parties").click();
 
-    await exportAndCheckFileName(page, expectedFileName(investigationName));
+    await exportAndCheckFileName(page, "export-parties-button", expectedFileName("Parties", investigationName));
   });
 
   test("it creates and closes an investigation", async ({ page }) => {
@@ -101,6 +101,18 @@ test.describe("Export Investigation Parties Functionality", () => {
     ).toBeVisible();
   });
 
+  test("it exports the contraventions of an open investigation", async ({ page }) => {
+    await page.goto(OPEN_INVESTIGATION_PATH);
+    const investigationName = await getInvestigationName(page);
+    await page.locator("#contraventions").click();
+
+    await exportAndCheckFileName(
+      page,
+      "export-contraventions-button",
+      expectedFileName("Contraventions", investigationName),
+    );
+  });
+
   test("it exports the parties of a closed investigation", async ({ page }) => {
     await page.goto(closedInvestigationUrl);
     await waitForSpinner(page);
@@ -111,6 +123,23 @@ test.describe("Export Investigation Parties Functionality", () => {
     await expect(page.locator("#add-party-button")).toBeDisabled();
     await expect(page.locator("#export-parties-button")).toBeEnabled();
 
-    await exportAndCheckFileName(page, expectedFileName(investigationName));
+    await exportAndCheckFileName(page, "export-parties-button", expectedFileName("Parties", investigationName));
+  });
+
+  test("it exports the contraventions of a closed investigation", async ({ page }) => {
+    await page.goto(closedInvestigationUrl);
+    await waitForSpinner(page);
+    const investigationName = await getInvestigationName(page);
+    await page.locator("#contraventions").click();
+
+    // A closed investigation is read-only, but its contraventions can still be exported
+    await expect(page.locator("#details-screen-edit-button")).toBeDisabled();
+    await expect(page.locator("#export-contraventions-button")).toBeEnabled();
+
+    await exportAndCheckFileName(
+      page,
+      "export-contraventions-button",
+      expectedFileName("Contraventions", investigationName),
+    );
   });
 });
