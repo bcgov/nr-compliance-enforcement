@@ -33,6 +33,8 @@ import { gql } from "graphql-request";
 import { useGraphQLMutation } from "@/app/graphql/hooks/useGraphQLMutation";
 import { ToggleError, ToggleSuccess } from "@/app/common/toast";
 import {
+  AttachmentSectionNames,
+  EMPTY_SECTION_NAMES,
   EnforcementActionAttachmentSection,
   EnforcementActionAttachmentSectionHandle,
 } from "./enforcement-action-attachment-section";
@@ -226,8 +228,8 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
   const [nocAttachmentsDirty, setNocAttachmentsDirty] = useState(false);
   const [nocAttachmentsBlocked, setNocAttachmentsBlocked] = useState(false);
   // each attachment section's saved and staged file names, so the other section can reject the same file
-  const [ticketAttachmentNames, setTicketAttachmentNames] = useState<string[]>([]);
-  const [nocAttachmentNames, setNocAttachmentNames] = useState<string[]>([]);
+  const [ticketAttachmentNames, setTicketAttachmentNames] = useState<AttachmentSectionNames>(EMPTY_SECTION_NAMES);
+  const [nocAttachmentNames, setNocAttachmentNames] = useState<AttachmentSectionNames>(EMPTY_SECTION_NAMES);
 
   const enforcementActionSelectOptions = useMemo(() => {
     return enforcementActionOptions.map((opt) => {
@@ -262,6 +264,8 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
   const isWarning = selectedCode === CODE_WARNING;
   const isViolationTicket = selectedCode === CODE_VIOLATION_TICKET;
   const showNocAttachments = isViolationTicket && showNoticeOfCancellation;
+  // Unfounded/Unsolved decisions have no attachments
+  const showAttachments = hasDecision && !isNonEADecision;
   const isAdministrativeSanction = selectedCode === CODE_ADMINISTRATIVE_SANCTION;
   const isOrder = selectedCode === CODE_ORDER;
   const isRestorativeJustice = selectedCode === CODE_RESTORATIVE_JUSTICE;
@@ -348,8 +352,9 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
   const isFormDirty = useStore(form.baseStore, (state) =>
     Object.values(state.fieldMetaBase).some((field) => field?.isTouched),
   );
-  const isDirty = isFormDirty || attachmentsDirty || (showNocAttachments && nocAttachmentsDirty);
-  const isAttachmentsBlocked = attachmentsBlocked || (showNocAttachments && nocAttachmentsBlocked);
+  // Attachment sections stay mounted while hidden, so only count them when they apply to the current decision
+  const isDirty = isFormDirty || (showAttachments && attachmentsDirty) || (showNocAttachments && nocAttachmentsDirty);
+  const isAttachmentsBlocked = (showAttachments && attachmentsBlocked) || (showNocAttachments && nocAttachmentsBlocked);
 
   useEffect(() => {
     onDirtyChange?.(0, isDirty);
@@ -443,40 +448,59 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
       isNonEADecision || !value.dateServed ? null : formatDateObjectAsString(value.dateServed, { format: "date" }),
   });
 
-  // Everything that follows a successful save
-  const runPostSaveSideEffects = async (enforcementActionId: string, value: FormValues) => {
+  // Runs one post-save step, reporting a failure without skipping the steps that follow it
+  const runPostSaveStep = async (step: () => Promise<void>) => {
     try {
-      const enforcementActionLabel =
-        enforcementActionOptions.find((opt) => opt.value === value.enforcementActionCode)?.label ?? "";
-      // ticket type changes dont clear the form fields so we need to explicitly check the type
-      let enforcementActionTitle = "";
-      if (isViolationTicket) {
-        enforcementActionTitle = value.ticketNumber;
-      } else if (isWarning) {
-        enforcementActionTitle = value.warningNumber;
-      }
-      await attachmentsRef.current?.persist(enforcementActionId, {
-        fileType: "Document",
-        title: enforcementActionTitle,
-        description: enforcementActionLabel,
-        date: value.dateIssued,
-        takenBy: value.servingOfficer,
-        location: "",
-      });
-      // Runs after the ticket attachments so its sequence numbers follow theirs
-      await nocAttachmentsRef.current?.persist(enforcementActionId, {
-        fileType: "Document",
-        title: value.noticeOfCancellationNumber,
-        description: NOC_ATTACHMENT_DESCRIPTION,
-        date: value.dateIssued,
-        takenBy: value.servingOfficer,
-        location: "",
-      });
-      await updateTimestampMutation.mutateAsync({ investigationGuid });
+      await step();
     } catch (sideEffectError) {
       console.error("Enforcement action saved, but a post-save update failed", sideEffectError);
       ToggleError("Enforcement action saved, but a post-save update failed");
     }
+  };
+
+  // Everything that follows a successful save
+  const runPostSaveSideEffects = async (enforcementActionId: string, value: FormValues) => {
+    const enforcementActionLabel =
+      enforcementActionOptions.find((opt) => opt.value === value.enforcementActionCode)?.label ?? "";
+    // ticket type changes dont clear the form fields so we need to explicitly check the type
+    let enforcementActionTitle = "";
+    if (isViolationTicket) {
+      enforcementActionTitle = value.ticketNumber;
+    } else if (isWarning) {
+      enforcementActionTitle = value.warningNumber;
+    }
+
+    // The attachment sections stay mounted while hidden, so skip them when they don't apply to the decision being saved
+    if (showAttachments) {
+      await runPostSaveStep(async () => {
+        await attachmentsRef.current?.persist(enforcementActionId, {
+          fileType: "Document",
+          title: enforcementActionTitle,
+          description: enforcementActionLabel,
+          date: value.dateIssued,
+          takenBy: value.servingOfficer,
+          location: "",
+        });
+      });
+    }
+
+    // Runs after the ticket attachments so its sequence numbers follow theirs
+    if (showNocAttachments) {
+      await runPostSaveStep(async () => {
+        await nocAttachmentsRef.current?.persist(enforcementActionId, {
+          fileType: "Document",
+          title: value.noticeOfCancellationNumber,
+          description: NOC_ATTACHMENT_DESCRIPTION,
+          date: value.dateIssued,
+          takenBy: value.servingOfficer,
+          location: "",
+        });
+      });
+    }
+
+    await runPostSaveStep(async () => {
+      await updateTimestampMutation.mutateAsync({ investigationGuid });
+    });
   };
 
   const showSaveSuccessToast = () => {
@@ -1078,53 +1102,64 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
           )}
 
           {COMMENT_DECISION_CODES.has(selectedCode) && renderCommentField()}
-
-          <EnforcementActionAttachmentSection
-            ref={attachmentsRef}
-            investigationGuid={investigationGuid}
-            existingAttachments={existingAttachments}
-            onDirtyChange={setAttachmentsDirty}
-            onBlockedChange={setAttachmentsBlocked}
-            {...(isViolationTicket ? { label: "Add violation ticket attachments" } : {})}
-            {...(showNocAttachments
-              ? {
-                  belongsToSection: isTicketAttachment,
-                  namesInOtherSection: nocAttachmentNames,
-                  otherSectionLabel: "notice of cancellation attachments",
-                  onNamesChange: setTicketAttachmentNames,
-                }
-              : {})}
-          />
-
-          {showNocAttachments && (
-            <>
-              <hr className="comp-details-section-divider mt-4 mb-3" />
-              <div className="row mb-3">
-                <div className="col-6">
-                  {renderTextField(
-                    "noticeOfCancellationNumber",
-                    "Notice of cancellation number",
-                    "Enter notice of cancellation number",
-                    { maxLength: 32 },
-                  )}
-                </div>
-              </div>
-              <EnforcementActionAttachmentSection
-                ref={nocAttachmentsRef}
-                investigationGuid={investigationGuid}
-                existingAttachments={existingAttachments}
-                onDirtyChange={setNocAttachmentsDirty}
-                onBlockedChange={setNocAttachmentsBlocked}
-                label="Add notice of cancellation attachments"
-                belongsToSection={isNoticeOfCancellationAttachment}
-                namesInOtherSection={ticketAttachmentNames}
-                otherSectionLabel="violation ticket attachments"
-                onNamesChange={setNocAttachmentNames}
-              />
-            </>
-          )}
         </>
       )}
+
+      {/* Attachment sections stay mounted while hidden so staged files survive a decision type change */}
+      <div className={showAttachments ? "" : "d-none"}>
+        <EnforcementActionAttachmentSection
+          ref={attachmentsRef}
+          investigationGuid={investigationGuid}
+          existingAttachments={existingAttachments}
+          onDirtyChange={setAttachmentsDirty}
+          onBlockedChange={setAttachmentsBlocked}
+          {...(isViolationTicket
+            ? {
+                label: "Add Violation Ticket Attachments",
+                // Gated on the decision type rather than NOC visibility, so NOC files are still excluded and
+                // protected while the NOC section is hidden (e.g. legislation still loading or failed to load)
+                belongsToSection: isTicketAttachment,
+                namesInOtherSection: nocAttachmentNames,
+                otherSectionLabel: "Notice of Cancellation Attachments",
+                onNamesChange: setTicketAttachmentNames,
+              }
+            : {})}
+          yieldToStagedFiles={false}
+        />
+      </div>
+
+      {showNocAttachments && (
+        <>
+          <hr className="comp-details-section-divider mt-4 mb-3" />
+          <div className="row mb-3">
+            <div className="col-6">
+              {renderTextField(
+                "noticeOfCancellationNumber",
+                "Notice of cancellation number",
+                "Enter notice of cancellation number",
+                { maxLength: 32 },
+              )}
+            </div>
+          </div>
+        </>
+      )}
+
+      <div className={showNocAttachments ? "" : "d-none"}>
+        <EnforcementActionAttachmentSection
+          ref={nocAttachmentsRef}
+          investigationGuid={investigationGuid}
+          existingAttachments={existingAttachments}
+          onDirtyChange={setNocAttachmentsDirty}
+          onBlockedChange={setNocAttachmentsBlocked}
+          label="Add Notice of Cancellation Attachments"
+          belongsToSection={isNoticeOfCancellationAttachment}
+          namesInOtherSection={ticketAttachmentNames}
+          otherSectionLabel="Violation Ticket Attachments"
+          onNamesChange={setNocAttachmentNames}
+          // the ticket section gives way to staged NOC files, so this one only gives way to saved ticket files
+          yieldToStagedFiles={false}
+        />
+      </div>
     </form>
   );
 };

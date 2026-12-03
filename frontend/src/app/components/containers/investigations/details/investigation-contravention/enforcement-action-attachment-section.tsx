@@ -31,6 +31,16 @@ export interface EnforcementActionAttachmentSectionHandle {
   persist: (enforcementActionId: string, fieldValues: EnforcementActionAttachmentFieldValues) => Promise<void>;
 }
 
+// A section's file names, split so a sibling section can decide whether to give way to staged files
+export interface AttachmentSectionNames {
+  // display names of saved attachments, including any staged for removal (the delete doesn't happen until save)
+  saved: string[];
+  // display names of files staged for upload
+  staged: string[];
+}
+
+export const EMPTY_SECTION_NAMES: AttachmentSectionNames = { saved: [], staged: [] };
+
 interface EnforcementActionAttachmentSectionProps {
   investigationGuid: string;
   // Existing attachments already in COMS for this EA (empty for a brand-new EA).
@@ -44,11 +54,14 @@ interface EnforcementActionAttachmentSectionProps {
   belongsToSection?: (attachment: Attachment) => boolean;
   // Display names saved or staged in a sibling section on the same EA. Matching files are rejected, since both
   // sections upload under the same enforcement action and would overwrite each other in COMS.
-  namesInOtherSection?: string[];
+  namesInOtherSection?: AttachmentSectionNames;
+  // Whether this section gives way to files merely staged in the other section when names arrive late. Only one
+  // section of a pair should, so a file staged in both stays in exactly one of them. Saved files always win.
+  yieldToStagedFiles?: boolean;
   // Sibling section name used in the rejection message, e.g. "Violation Ticket Attachments".
   otherSectionLabel?: string;
   // Reports this section's saved and staged display names so a sibling section can reject matches.
-  onNamesChange?: (names: string[]) => void;
+  onNamesChange?: (names: AttachmentSectionNames) => void;
 }
 
 export const EnforcementActionAttachmentSection = forwardRef<
@@ -63,7 +76,8 @@ export const EnforcementActionAttachmentSection = forwardRef<
       onBlockedChange,
       label = "Add attachments",
       belongsToSection = includeAllAttachments,
-      namesInOtherSection = [],
+      namesInOtherSection = EMPTY_SECTION_NAMES,
+      yieldToStagedFiles = true,
       otherSectionLabel,
       onNamesChange,
     },
@@ -134,15 +148,15 @@ export const EnforcementActionAttachmentSection = forwardRef<
     ];
 
     // Saved names include ones staged for removal, since the delete doesn't happen until save.
-    // Reported as a joined key so the parent only re-renders when the names actually change.
-    const sectionNamesKey = [
-      ...stagedNames,
-      ...existingAttachments.filter(belongsToSection).map((a) => getDisplayFilename(a.name)),
-    ].join("\u0000");
+    // Reported from joined keys so the parent only re-renders when the names actually change.
+    const savedNamesKey = toNamesKey(
+      existingAttachments.filter(belongsToSection).map((a) => getDisplayFilename(a.name)),
+    );
+    const stagedNamesKey = toNamesKey([...stagedNames]);
 
     useEffect(() => {
-      onNamesChange?.(sectionNamesKey ? sectionNamesKey.split("\u0000") : []);
-    }, [sectionNamesKey, onNamesChange]);
+      onNamesChange?.({ saved: fromNamesKey(savedNamesKey), staged: fromNamesKey(stagedNamesKey) });
+    }, [savedNamesKey, stagedNamesKey, onNamesChange]);
 
     // AttachmentCarousel's slider (pure-react-carousel) treats functions with identical source as equal and skips
     // re-rendering, so the upload control can keep an older handleFileSelect. Reading the other section's names
@@ -152,9 +166,32 @@ export const EnforcementActionAttachmentSection = forwardRef<
       namesInOtherSectionRef.current = namesInOtherSection;
     }, [namesInOtherSection]);
 
+    // The other section's names can arrive after files are staged here (e.g. its saved attachments finish loading),
+    // so unstage any staged file that now matches, the same as if it had been selected after they loaded.
+    // Only the yielding section gives way to staged files, so a file staged in both is never dropped from both.
+    const conflictNames = yieldToStagedFiles
+      ? [...namesInOtherSection.saved, ...namesInOtherSection.staged]
+      : namesInOtherSection.saved;
+    const conflictNamesKey = toNamesKey(conflictNames);
+    useEffect(() => {
+      const otherNames = new Set(conflictNames);
+      const conflicting = slides.filter((slide) => otherNames.has(getDisplayFilename(slide.name)));
+      if (conflicting.length === 0) return;
+
+      conflicting.forEach((slide) => onFileRemove(slide));
+      setRejectedNames(conflicting.map((slide) => getDisplayFilename(slide.name)));
+      // only re-check when the other section's names change; new selections are checked in handleFileSelect
+    }, [conflictNamesKey]);
+
+    // the rejection notice names the other section, so drop it once this section is no longer checked against one
+    useEffect(() => {
+      if (!otherSectionLabel) setRejectedNames([]);
+    }, [otherSectionLabel]);
+
     // files already in the other section are rejected rather than staged; the rest stage as normal
     const handleFileSelect = async (files: FileList) => {
-      const otherNames = new Set(namesInOtherSectionRef.current);
+      const { saved, staged } = namesInOtherSectionRef.current;
+      const otherNames = new Set([...saved, ...staged]);
       const selected = Array.from(files);
       setRejectedNames(selected.filter((file) => otherNames.has(file.name)).map((file) => file.name));
 
@@ -350,6 +387,17 @@ export const EnforcementActionAttachmentSection = forwardRef<
 );
 
 EnforcementActionAttachmentSection.displayName = "EnforcementActionAttachmentSection";
+
+const NAMES_KEY_SEPARATOR = "\u0000";
+
+// joins names into a single string so effects can depend on the names' content rather than array identity
+function toNamesKey(names: string[]): string {
+  return names.join(NAMES_KEY_SEPARATOR);
+}
+
+function fromNamesKey(key: string): string[] {
+  return key ? key.split(NAMES_KEY_SEPARATOR) : [];
+}
 
 // default section filter: the section owns every attachment on the EA
 function includeAllAttachments(): boolean {
