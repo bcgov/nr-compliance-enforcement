@@ -7,6 +7,7 @@ export const CODE_ORDER = "ORDR";
 export const CODE_RESTORATIVE_JUSTICE = "RJUS";
 export const CODE_COURT_PROSECUTION = "CTPR";
 export const CODE_ADMINISTRATIVE_PENALTY = "ADPN";
+export const NOC_ATTACHMENT_DESCRIPTION = "NOC";
 
 // Decisions that record a "Comments" field
 export const COMMENT_DECISION_CODES = new Set([

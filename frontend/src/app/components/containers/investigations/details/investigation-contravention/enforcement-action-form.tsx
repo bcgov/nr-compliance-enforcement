@@ -51,6 +51,7 @@ import {
   CODE_COURT_PROSECUTION,
   CODE_ADMINISTRATIVE_PENALTY,
   COMMENT_DECISION_CODES,
+  NOC_ATTACHMENT_DESCRIPTION,
 } from "./enforcement-action-constants";
 import { Attachment } from "@/app/common/attachment-utils";
 import { ContraventionSummary } from "@/app/components/containers/investigations/details/investigation-contravention/contravention-summary";
@@ -58,6 +59,11 @@ import { deleteEnforcementActionAttachments } from "@/app/common/enforcement-act
 
 // Chapter numbers that enable NOC on violation tickets: Firearm Act (RSBC 1996 c. 145), Wildlife Act (RSBC 1996 c. 488) and Firearm Violence Prevention Act (SBC 2021 c. 7)
 export const NOTICE_OF_CANCELLATION_ACT_CITATIONS = new Set(["Chapter 145", "Chapter 488", "Chapter 7"]);
+
+// Section filters used when a violation ticket shows separate ticket and NOC attachment sections
+const isNoticeOfCancellationAttachment = (attachment: Attachment): boolean =>
+  attachment.description === NOC_ATTACHMENT_DESCRIPTION;
+const isTicketAttachment = (attachment: Attachment): boolean => !isNoticeOfCancellationAttachment(attachment);
 
 const YES_NO_OPTIONS = [
   { value: "true", label: "Yes" },
@@ -197,6 +203,7 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
 }) => {
   const isEdit = !!enforcementAction;
   const attachmentsRef = useRef<EnforcementActionAttachmentSectionHandle>(null);
+  const nocAttachmentsRef = useRef<EnforcementActionAttachmentSectionHandle>(null);
   const dispatch = useAppDispatch();
 
   const agency = useAppSelector(selectOfficerAgency);
@@ -216,6 +223,11 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
 
   const [attachmentsDirty, setAttachmentsDirty] = useState(false);
   const [attachmentsBlocked, setAttachmentsBlocked] = useState(false);
+  const [nocAttachmentsDirty, setNocAttachmentsDirty] = useState(false);
+  const [nocAttachmentsBlocked, setNocAttachmentsBlocked] = useState(false);
+  // each attachment section's saved and staged file names, so the other section can reject the same file
+  const [ticketAttachmentNames, setTicketAttachmentNames] = useState<string[]>([]);
+  const [nocAttachmentNames, setNocAttachmentNames] = useState<string[]>([]);
 
   const enforcementActionSelectOptions = useMemo(() => {
     return enforcementActionOptions.map((opt) => {
@@ -249,6 +261,7 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
   const isNonEADecision = NON_EA_DECISION_CODES.has(selectedCode);
   const isWarning = selectedCode === CODE_WARNING;
   const isViolationTicket = selectedCode === CODE_VIOLATION_TICKET;
+  const showNocAttachments = isViolationTicket && showNoticeOfCancellation;
   const isAdministrativeSanction = selectedCode === CODE_ADMINISTRATIVE_SANCTION;
   const isOrder = selectedCode === CODE_ORDER;
   const isRestorativeJustice = selectedCode === CODE_RESTORATIVE_JUSTICE;
@@ -335,15 +348,16 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
   const isFormDirty = useStore(form.baseStore, (state) =>
     Object.values(state.fieldMetaBase).some((field) => field?.isTouched),
   );
-  const isDirty = isFormDirty || attachmentsDirty;
+  const isDirty = isFormDirty || attachmentsDirty || (showNocAttachments && nocAttachmentsDirty);
+  const isAttachmentsBlocked = attachmentsBlocked || (showNocAttachments && nocAttachmentsBlocked);
 
   useEffect(() => {
     onDirtyChange?.(0, isDirty);
   }, [isDirty, onDirtyChange]);
 
   useEffect(() => {
-    onIsBlockedChange?.(attachmentsBlocked);
-  }, [attachmentsBlocked, onIsBlockedChange]);
+    onIsBlockedChange?.(isAttachmentsBlocked);
+  }, [isAttachmentsBlocked, onIsBlockedChange]);
 
   useEffect(() => {
     return () => {
@@ -445,6 +459,15 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
         fileType: "Document",
         title: enforcementActionTitle,
         description: enforcementActionLabel,
+        date: value.dateIssued,
+        takenBy: value.servingOfficer,
+        location: "",
+      });
+      // Runs after the ticket attachments so its sequence numbers follow theirs
+      await nocAttachmentsRef.current?.persist(enforcementActionId, {
+        fileType: "Document",
+        title: value.noticeOfCancellationNumber,
+        description: NOC_ATTACHMENT_DESCRIPTION,
         date: value.dateIssued,
         takenBy: value.servingOfficer,
         location: "",
@@ -920,18 +943,6 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
                   )}
                 </div>
               </div>
-              {showNoticeOfCancellation && (
-                <div className="row mb-3">
-                  <div className="col-6">
-                    {renderTextField(
-                      "noticeOfCancellationNumber",
-                      "Notice of cancellation number",
-                      "Enter notice of cancellation number",
-                      { maxLength: 32 },
-                    )}
-                  </div>
-                </div>
-              )}
             </>
           )}
 
@@ -1074,7 +1085,44 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
             existingAttachments={existingAttachments}
             onDirtyChange={setAttachmentsDirty}
             onBlockedChange={setAttachmentsBlocked}
+            {...(isViolationTicket ? { label: "Add violation ticket attachments" } : {})}
+            {...(showNocAttachments
+              ? {
+                  belongsToSection: isTicketAttachment,
+                  namesInOtherSection: nocAttachmentNames,
+                  otherSectionLabel: "notice of cancellation attachments",
+                  onNamesChange: setTicketAttachmentNames,
+                }
+              : {})}
           />
+
+          {showNocAttachments && (
+            <>
+              <hr className="comp-details-section-divider mt-4 mb-3" />
+              <div className="row mb-3">
+                <div className="col-6">
+                  {renderTextField(
+                    "noticeOfCancellationNumber",
+                    "Notice of cancellation number",
+                    "Enter notice of cancellation number",
+                    { maxLength: 32 },
+                  )}
+                </div>
+              </div>
+              <EnforcementActionAttachmentSection
+                ref={nocAttachmentsRef}
+                investigationGuid={investigationGuid}
+                existingAttachments={existingAttachments}
+                onDirtyChange={setNocAttachmentsDirty}
+                onBlockedChange={setNocAttachmentsBlocked}
+                label="Add notice of cancellation attachments"
+                belongsToSection={isNoticeOfCancellationAttachment}
+                namesInOtherSection={ticketAttachmentNames}
+                otherSectionLabel="violation ticket attachments"
+                onNamesChange={setNocAttachmentNames}
+              />
+            </>
+          )}
         </>
       )}
     </form>
