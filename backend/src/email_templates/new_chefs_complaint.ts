@@ -69,10 +69,12 @@ export interface GenerateChefsHwcEmailParams {
 export function generateChefsHwcEmailBody(params: GenerateChefsHwcEmailParams): string {
   const { confirmationId, details, attachments = [], supportEmail } = params;
   const confirmation = escapeHtml(confirmationId);
+  
+  const supportContact = supportEmail ? escapeHtml(supportEmail) : "NatSuite support";
 
   const attachmentSection = generateAttachmentSection(attachments, {
     notAttachedLabel: "not attached",
-    notAttachedNote: `Some files were too large to attach or could not be retrieved. They are saved with the online form submission (CHEFS confirmation ID ${confirmation}).`,
+    notAttachedNote: `Some files were too large to attach or could not be retrieved. To get a copy, contact ${supportContact} with CHEFS confirmation ID ${confirmation}.`,
   });
 
   return `<p>Hello,</p>

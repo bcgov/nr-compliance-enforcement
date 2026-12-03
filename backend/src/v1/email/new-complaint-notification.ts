@@ -103,7 +103,7 @@ export interface NewComplaintAttachment {
   size: number;
 }
 
-const DEFAULT_ATTACHMENT_LIMIT_MB = 10;
+const DEFAULT_ATTACHMENT_LIMIT_MB = 25;
 
 export const getAttachmentLimitBytes = (): number => {
   const configured = Number(process.env.CHEFS_EMAIL_ATTACHMENT_LIMIT_MB);
