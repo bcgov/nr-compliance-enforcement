@@ -7,6 +7,8 @@ import { JwtRoleGuard } from "../../auth/jwtrole.guard";
 import { Token } from "../../auth/decorators/token.decorator";
 import { User } from "../../auth/decorators/user.decorator";
 import { SendInvestigationCollaboratorEmailDto } from "./dto/send_investigation_collaborator_email.dto";
+import { Public } from "../../auth/decorators/public.decorator";
+import { ApiKeyGuard } from "../../auth/apikey.guard";
 
 @UseGuards(JwtRoleGuard)
 @ApiTags("email")
@@ -29,5 +31,14 @@ export class EmailController {
       user,
       token,
     );
+  }
+
+  // Called by the webeoc CHEFS hwc complaints, which are emailed to the ECC
+  // instead of being added to NatSuite.
+  @Post("/chefs-hwc-complaint")
+  @Public()
+  @UseGuards(ApiKeyGuard)
+  async sendChefsHwcComplaintEmail(@Body() submission: Record<string, any>) {
+    await this.emailService.sendChefsHwcNotification(submission);
   }
 }
