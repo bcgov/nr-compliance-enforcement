@@ -19,6 +19,6 @@ export class ChefsService {
       },
       proxy: false,
     };
-    return axios.get(url, config);
+    return await axios.get(url, config);
   };
 }
