@@ -12,6 +12,7 @@ import { ActionsTakenSubscriberService } from "./subscribers/actions-taken-subsc
 import { ComplaintApiService } from "./complaint-api-service/complaint-api.service";
 import { ChefsSubscriberService } from "src/subscribers/chefs-subscriber.service";
 import { ChefsApiService } from "./chefs/chefs-api.service";
+import { ChefsNotificationApiService } from "./chefs/chefs-notification-api.service";
 
 @Module({
   imports: [HttpModule, ScheduleModule.forRoot()],
@@ -27,6 +28,7 @@ import { ChefsApiService } from "./chefs/chefs-api.service";
     ComplaintApiService,
     ChefsSubscriberService,
     ChefsApiService,
+    ChefsNotificationApiService,
   ],
 })
 export class AppModule {}
