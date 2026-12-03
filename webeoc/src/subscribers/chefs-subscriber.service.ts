@@ -16,6 +16,8 @@ import { ComplaintsPublisherService } from "src/publishers/complaints-publisher.
 import { ChefsApiService } from "src/chefs/chefs-api.service";
 import { transformChefsSubmission } from "src/chefs/transforms";
 import { getErrorMessage } from "../common/error-message";
+import { isHumanWildlifeConflict } from "src/chefs/human-wildlife-conflict";
+import { ChefsNotificationApiService } from "src/chefs/chefs-notification-api.service";
 
 @Injectable()
 export class ChefsSubscriberService implements OnModuleInit {
@@ -26,6 +28,7 @@ export class ChefsSubscriberService implements OnModuleInit {
   constructor(
     private readonly complaintsPublisherService: ComplaintsPublisherService,
     private readonly chefsApiService: ChefsApiService,
+    private readonly chefsNotificationApiService: ChefsNotificationApiService,
   ) {}
 
   async onModuleInit() {
@@ -129,7 +132,13 @@ export class ChefsSubscriberService implements OnModuleInit {
       // Always fetch from the API so submissions are never limited by the event stream's message size.
       const submissionData = await this.chefsApiService.getSubmissionData(meta.submissionId);
       const complaint = transformChefsSubmission(submissionData);
-      await this.complaintsPublisherService.publishComplaintToNatsuite(complaint, meta.submissionId);
+
+      // Human wildlife conflict reports go to the ECC by email and are never staged in NatSuite.
+      if (isHumanWildlifeConflict(submissionData)) {
+        await this.chefsNotificationApiService.sendHumanWildlifeConflictReport(complaint, meta.submissionId);
+      } else {
+        await this.complaintsPublisherService.publishComplaintToNatsuite(complaint, meta.submissionId);
+      }
     }
 
     await message.ackAck();
