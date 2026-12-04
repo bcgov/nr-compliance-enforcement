@@ -55,5 +55,6 @@ export interface ChefsSubmissionData extends Complaint {
   chefs_confirmation_id?: string;
   chefs_submission_id?: string;
   violation_type_label?: string;
+  violation_type_1?: string;
   attachments?: ChefsAttachment[];
 }

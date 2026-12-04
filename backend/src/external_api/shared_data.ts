@@ -1,5 +1,6 @@
 import axios, { AxiosResponse, AxiosError, AxiosRequestConfig } from "axios";
 import { logger } from "../common/logger.config";
+import { isUuid } from "../common/methods";
 
 const caseManagementlURL = process.env.CASE_MANAGEMENT_API_URL;
 
@@ -328,8 +329,6 @@ export const getWithApiKey = (params?: {}) => {
     });
 };
 
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 // Looks up a COS community (area) and its zone with the API key
 export const getCosCommunityWithApiKey = async (
   areaCode: string,
@@ -345,7 +344,7 @@ export const getCosCommunityWithApiKey = async (
 
 // Looks up a park's name with the API key
 export const getParkNameWithApiKey = async (parkGuid: string): Promise<string | undefined> => {
-  if (!UUID_PATTERN.test(parkGuid)) {
+  if (!isUuid(parkGuid)) {
     return undefined;
   }
   const { data, errors } = await getWithApiKey({

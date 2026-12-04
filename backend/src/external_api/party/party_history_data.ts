@@ -1,4 +1,5 @@
 import { formatDateInTimeZone } from "src/common/methods";
+import { get, post } from "src/external_api/shared_data";
 import {
   buildCodeMaps,
   CASE_ACTIVITY_INSPECTION,
@@ -9,10 +10,12 @@ import {
   ReportCodeTables,
   ReportRow,
 } from "src/external_api/party/party_data";
-import { get, post } from "src/external_api/shared_data";
+import {
+  ContraventionLegislation,
+  fetchLegislations,
+  formatLegislationCitation,
+} from "src/external_api/investigation/investigation_contravention_data";
 
-const LEGISLATION_TYPE_ACT = "ACT";
-const LEGISLATION_TYPE_REGULATION = "REG";
 const OPEN_STATUS = "Open";
 
 interface HistoryContravention {
@@ -65,6 +68,8 @@ interface HistoryActivity {
 
 export interface HistoryEntry {
   name: string;
+  // Role through Status (empty values left out), then "Contravention" (citation) rows, each followed by a
+  // "Decision" row when there is one
   rows: ReportRow[];
 }
 
@@ -74,31 +79,11 @@ interface HistoryOfficer {
   lastName?: string;
 }
 
-interface HistoryLegislation {
-  legislationTypeCode?: string;
-  fullCitation?: string;
-  sectionTitle?: string;
-  ancestors?: Array<{ legislationTypeCode?: string; sectionTitle?: string } | null>;
-}
-
-// Matches formatCitationWithAct on the frontend: a regulation's full citation gets its parent act in front
-const formatLegislationCitation = (legislation: HistoryLegislation | undefined): string => {
-  if (!legislation) return "";
-  const chain = [
-    ...(legislation.ancestors ?? []).filter((node): node is NonNullable<typeof node> => node != null),
-    legislation,
-  ];
-  const actName = chain.find((node) => node.legislationTypeCode === LEGISLATION_TYPE_ACT)?.sectionTitle ?? "";
-  const isRegulation = chain.some((node) => node.legislationTypeCode === LEGISLATION_TYPE_REGULATION);
-  const citation = legislation.fullCitation ?? "";
-  return isRegulation ? `${actName}, ${citation}` : citation;
-};
-
 // One line per contravention decision for this party; a contravention with no decisions still shows its citation
 const buildContraventionLines = (
   contraventions: HistoryContravention[],
   partyReference: string,
-  legislations: Map<string, HistoryLegislation>,
+  legislations: Map<string, ContraventionLegislation>,
   codeMaps: ReportCodeMaps,
 ) =>
   contraventions.flatMap((contravention) => {
@@ -133,7 +118,7 @@ const buildContraventionLines = (
 const buildHistoryEntries = (
   activities: HistoryActivity[],
   partyReference: string,
-  legislations: Map<string, HistoryLegislation>,
+  legislations: Map<string, ContraventionLegislation>,
   codeMaps: ReportCodeMaps,
 ): HistoryEntry[] =>
   activities.map((activity) => ({
@@ -225,7 +210,7 @@ const buildHistoryActivities = (
   return activities.sort((left, right) => left.name.localeCompare(right.name));
 };
 
-// Officer names and contravention legislation for the history rows, fetched in one query
+// Officer names and contravention legislation for the history rows, fetched in parallel
 const getHistoryLookups = async (token: string, investigations: HistoryInvestigation[]) => {
   const officerGuids = [
     ...new Set(
@@ -244,51 +229,45 @@ const getHistoryLookups = async (token: string, investigations: HistoryInvestiga
     ),
   ];
 
-  if (officerGuids.length === 0 && legislationGuids.length === 0) {
-    return { officers: new Map<string, string>(), legislations: new Map<string, HistoryLegislation>() };
+  const [officers, legislations] = await Promise.all([
+    fetchOfficers(token, officerGuids),
+    fetchLegislations(token, legislationGuids),
+  ]);
+  return { officers, legislations };
+};
+
+// Officer names ("Last, First") by guid, fetched in one query
+const fetchOfficers = async (token: string, officerGuids: string[]): Promise<Map<string, string>> => {
+  if (officerGuids.length === 0) {
+    return new Map();
   }
 
   const officerGuidList = officerGuids.map((guid) => JSON.stringify(guid)).join(", ");
-  const officerQuery = officerGuids.length
-    ? `appUsersByGuids(appUserGuids: [${officerGuidList}]) {
+
+  // POST rather than GET: the query grows with the number of officers across the party's history, and in a GET it
+  // would go in the URL, which the server limits (16 KB by default in Node)
+  const { response, error } = await post(token, {
+    query: `{
+      appUsersByGuids(appUserGuids: [${officerGuidList}]) {
         appUserGuid
         firstName
         lastName
-      }`
-    : "";
-  const legislationQueries = legislationGuids
-    .map(
-      (guid, index) => `legislation_${index}: legislation(legislationGuid: "${guid}", includeAncestors: true) {
-        legislationTypeCode
-        fullCitation
-        sectionTitle
-        ancestors {
-          legislationTypeCode
-          sectionTitle
-        }
-      }`,
-    )
-    .join("\n");
-
-  // POST rather than GET: the query grows with each contravention's legislation, and in a GET it would go in the
-  // URL, which the server limits (16 KB by default in Node)
-  const { response, error } = await post(token, { query: `{ ${officerQuery} ${legislationQueries} }` });
-
+      }
+    }`,
+  });
   if (error) throw new Error(`Request failed while fetching party history lookups: ${error.message}`);
 
   const errors = response?.data?.errors;
-  if (errors)
+  if (errors) {
     throw new Error(`GraphQL errors occurred while fetching party history lookups: ${JSON.stringify(errors)}`);
+  }
 
-  const data = response.data.data;
-
-  const officers = new Map<string, string>(
-    (data.appUsersByGuids ?? []).map((u: HistoryOfficer) => [u.appUserGuid, `${u.lastName}, ${u.firstName}`]),
+  return new Map<string, string>(
+    (response.data.data.appUsersByGuids ?? []).map((u: HistoryOfficer) => [
+      u.appUserGuid,
+      `${u.lastName}, ${u.firstName}`,
+    ]),
   );
-  const legislations = new Map<string, HistoryLegislation>(
-    legislationGuids.map((guid, index) => [guid, data[`legislation_${index}`]]),
-  );
-  return { officers, legislations };
 };
 
 // Compliance and enforcement history for the shared party behind this party

@@ -607,16 +607,22 @@ describe("party report data", () => {
       });
     });
 
-    it("sends the officer and legislation lookups as a POST", async () => {
+    it("sends the officer and legislation lookups as POSTs", async () => {
       mockGetResponses({ party: personParty, history });
 
       await getPartyReportData(TOKEN, "PARTY-1", TZ);
 
-      expect(mockPost).toHaveBeenCalledTimes(1);
-      const [lookupQuery] = queriesSent(mockPost);
-      expect(lookupQuery).toContain('appUserGuids: ["USER-1", "USER-2"]');
-      expect(lookupQuery).toContain('legislation_0: legislation(legislationGuid: "LEG-REG", includeAncestors: true)');
-      expect(lookupQuery).toContain('legislation_1: legislation(legislationGuid: "LEG-ACT", includeAncestors: true)');
+      expect(mockPost).toHaveBeenCalledTimes(2);
+      const lookupQueries = queriesSent(mockPost);
+      const officerQuery = lookupQueries.find((query) => query.includes("appUsersByGuids"));
+      const legislationQuery = lookupQueries.find((query) => query.includes("legislation("));
+      expect(officerQuery).toContain('appUserGuids: ["USER-1", "USER-2"]');
+      expect(legislationQuery).toContain(
+        'legislation_0: legislation(legislationGuid: "LEG-REG", includeAncestors: true)',
+      );
+      expect(legislationQuery).toContain(
+        'legislation_1: legislation(legislationGuid: "LEG-ACT", includeAncestors: true)',
+      );
       expect(queriesSent(mockGet).some((query) => query.includes("legislation("))).toBe(false);
     });
 

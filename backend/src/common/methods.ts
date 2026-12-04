@@ -143,6 +143,10 @@ export const getAgenciesFromRoles = (roles: string[]): string[] => {
     .map((role) => roleToAgencyMap[role]);
 };
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const isUuid = (value: unknown): value is UUID => typeof value === "string" && UUID_PATTERN.test(value);
+
 // strip provider suffix (eg @idir)
 export const normalizeGuid = (guid: string): string => {
   return guid
