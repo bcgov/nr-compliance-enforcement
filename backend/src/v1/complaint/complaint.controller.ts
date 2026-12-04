@@ -167,8 +167,9 @@ export class ComplaintController {
   async create(
     @Param("complaintType") complaintType: COMPLAINT_TYPE,
     @Body() model: ComplaintDtoAlias,
+    @Token() token: string,
   ): Promise<ComplaintDtoAlias> {
-    return await this.service.create(complaintType, model);
+    return await this.service.create(complaintType, model, false, token);
   }
 
   @Get("/stats/:complaintType/by-zone/:zone")

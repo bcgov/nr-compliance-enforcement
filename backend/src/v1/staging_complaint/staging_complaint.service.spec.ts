@@ -5,6 +5,8 @@ import { StagingComplaint } from "./entities/staging_complaint.entity";
 import { Complaint } from "../complaint/entities/complaint.entity";
 import { ComplaintUpdate } from "../complaint_updates/entities/complaint_updates.entity";
 import { EmailService } from "../email/email.service";
+import { BcGeoCoderService } from "../../external_api/bc_geo_coder/bc_geo_coder.service";
+import { WebEOCComplaint } from "../../types/webeoc-complaint";
 
 // Minimal chainable query builder that resolves getOne() with the given result.
 const queryBuilderReturning = (result: any) => {
@@ -23,6 +25,7 @@ describe("StagingComplaintService", () => {
   let stagingRepository: any;
   let complaintRepository: any;
   let emailService: { sendNewComplaintNotification: jest.Mock };
+  let bcGeoCoderService: { findConfidentCoordinates: jest.Mock };
 
   const chefsSubmission = {
     incident_number: "26-800000",
@@ -40,10 +43,13 @@ describe("StagingComplaintService", () => {
   beforeEach(async () => {
     stagingRepository = {
       createQueryBuilder: jest.fn(),
+      create: jest.fn().mockReturnValue({}),
+      save: jest.fn().mockResolvedValue(undefined),
       manager: { query: jest.fn().mockResolvedValue([]) },
     };
     complaintRepository = { createQueryBuilder: jest.fn() };
     emailService = { sendNewComplaintNotification: jest.fn().mockResolvedValue(["someone@gov.bc.ca"]) };
+    bcGeoCoderService = { findConfidentCoordinates: jest.fn().mockResolvedValue(null) };
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
@@ -63,6 +69,10 @@ describe("StagingComplaintService", () => {
         {
           provide: EmailService,
           useValue: emailService,
+        },
+        {
+          provide: BcGeoCoderService,
+          useValue: bcGeoCoderService,
         },
       ],
     }).compile();
@@ -135,6 +145,72 @@ describe("StagingComplaintService", () => {
       await flushPromises();
 
       expect(emailService.sendNewComplaintNotification).toHaveBeenCalled();
+    });
+  });
+
+  describe("stageNewComplaint coordinates", () => {
+    const geocodedCoordinates = [-123.3776552, 48.4406837];
+
+    const complaintWithoutCoordinates = {
+      incident_number: "26-000456",
+      report_type: "ERS",
+      address: "2975 Jutland Road",
+      cos_area_community: "Victoria",
+      address_coordinates_lat: "",
+      address_coordinates_long: "",
+    } as WebEOCComplaint;
+
+    // Returns the complaint JSON from the first staged record that was saved
+    const savedComplaintJson = (): WebEOCComplaint => stagingRepository.save.mock.calls[0][0].complaintJsonb;
+
+    beforeEach(() => {
+      stagingRepository.createQueryBuilder.mockReturnValue(queryBuilderReturning(null));
+    });
+
+    it("populates missing coordinates from the geocoder using the address and community", async () => {
+      bcGeoCoderService.findConfidentCoordinates.mockResolvedValue(geocodedCoordinates);
+
+      await service.stageNewComplaint({ ...complaintWithoutCoordinates });
+
+      expect(bcGeoCoderService.findConfidentCoordinates).toHaveBeenCalledWith("Victoria", "2975 Jutland Road");
+      expect(savedComplaintJson()).toMatchObject({
+        address_coordinates_lat: "48.4406837",
+        address_coordinates_long: "-123.3776552",
+      });
+    });
+
+    it("leaves provided coordinates untouched and does not call the geocoder", async () => {
+      await service.stageNewComplaint({
+        ...complaintWithoutCoordinates,
+        address_coordinates_lat: "49.1",
+        address_coordinates_long: "-122.1",
+      });
+
+      expect(bcGeoCoderService.findConfidentCoordinates).not.toHaveBeenCalled();
+      expect(savedComplaintJson()).toMatchObject({
+        address_coordinates_lat: "49.1",
+        address_coordinates_long: "-122.1",
+      });
+    });
+
+    it("stages the complaint without coordinates when there is no confident match", async () => {
+      await service.stageNewComplaint({ ...complaintWithoutCoordinates });
+
+      expect(savedComplaintJson()).toMatchObject({ address_coordinates_lat: "", address_coordinates_long: "" });
+    });
+
+    it("does not stage an edit when a resent complaint geocodes to the previously staged coordinates", async () => {
+      const previouslyStaged = {
+        ...complaintWithoutCoordinates,
+        address_coordinates_lat: "48.4406837",
+        address_coordinates_long: "-123.3776552",
+      };
+      stagingRepository.createQueryBuilder.mockReturnValue(queryBuilderReturning({ complaintJsonb: previouslyStaged }));
+      bcGeoCoderService.findConfidentCoordinates.mockResolvedValue(geocodedCoordinates);
+
+      await service.stageNewComplaint({ ...complaintWithoutCoordinates });
+
+      expect(stagingRepository.save).not.toHaveBeenCalled();
     });
   });
 });

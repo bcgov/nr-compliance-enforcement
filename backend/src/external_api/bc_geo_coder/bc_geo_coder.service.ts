@@ -4,6 +4,9 @@ import { catchError, firstValueFrom } from "rxjs";
 import { AxiosError, AxiosRequestConfig } from "axios";
 import { Feature } from "../../types/bc_geocoder/bcGeocoderType";
 
+// Minimum BC Geocoder score required before a result is trusted to populate coordinates
+const MIN_CONFIDENCE_SCORE = 90;
+
 @Injectable()
 export class BcGeoCoderService {
   private readonly logger = new Logger(BcGeoCoderService.name);
@@ -53,5 +56,25 @@ export class BcGeoCoderService {
       } catch {}
       return null;
     }
+  }
+
+  // Given a community and an address, returns the geocoded [longitude, latitude] when the BC Geocoder returns a single
+  // match at or above the minimum confidence score.  Returns null otherwise, including when the geocoder call fails,
+  // so callers can always save without coordinates.
+  async findConfidentCoordinates(localityName: string, addressString: string): Promise<number[] | null> {
+    if (!addressString) {
+      return null;
+    }
+
+    try {
+      const response = await this.findAll(localityName, addressString);
+      if (response?.features?.length === 1 && response.minScore >= MIN_CONFIDENCE_SCORE) {
+        return response.features[0].geometry.coordinates;
+      }
+    } catch (error) {
+      this.logger.error(`Unable to geocode complaint address: ${error}`);
+    }
+
+    return null;
   }
 }

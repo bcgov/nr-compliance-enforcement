@@ -7,5 +7,6 @@ import { BcGeoCoderController } from "./bc_geo_coder.controller";
   imports: [HttpModule],
   controllers: [BcGeoCoderController],
   providers: [BcGeoCoderService],
+  exports: [BcGeoCoderService],
 })
 export class BcGeoCoderModule {}

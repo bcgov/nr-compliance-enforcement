@@ -3,7 +3,7 @@ import { BcGeoCoderService } from "./bc_geo_coder.service";
 import { HttpService, HttpModule } from "@nestjs/axios";
 import { Feature } from "../../types/bc_geocoder/bcGeocoderType";
 import { AxiosResponse } from "axios";
-import { of } from "rxjs";
+import { of, throwError } from "rxjs";
 
 describe("BcGeoCoderService", () => {
   let service: BcGeoCoderService;
@@ -48,5 +48,64 @@ describe("BcGeoCoderService", () => {
     const features: Feature = await service.findAll("Victoria", "2975 Jutland Road");
 
     expect(features.features[0].geometry.coordinates).toEqual(mockCoordinates);
+  });
+
+  describe("findConfidentCoordinates", () => {
+    const mockCoordinates = [-123.3776552, 48.4406837];
+
+    // Builds a geocoder response with the given minimum score and one feature per set of coordinates
+    const geocoderResponse = (minScore: number, featureCoordinates: number[][]): AxiosResponse => ({
+      data: {
+        minScore,
+        features: featureCoordinates.map((coordinates) => ({ geometry: { coordinates } })),
+      },
+      status: 200,
+      statusText: "OK",
+      headers: {},
+      config: {
+        headers: undefined,
+      },
+    });
+
+    it("returns the coordinates when there is a single confident match", async () => {
+      jest.spyOn(httpService, "get").mockReturnValue(of(geocoderResponse(90, [mockCoordinates])));
+
+      const coordinates = await service.findConfidentCoordinates("Victoria", "2975 Jutland Road");
+
+      expect(coordinates).toEqual(mockCoordinates);
+    });
+
+    it("returns null when the match is below the minimum confidence score", async () => {
+      jest.spyOn(httpService, "get").mockReturnValue(of(geocoderResponse(1, [mockCoordinates])));
+
+      const coordinates = await service.findConfidentCoordinates("Victoria", "2975 Jutland Road");
+
+      expect(coordinates).toBeNull();
+    });
+
+    it("returns null when there is no match", async () => {
+      jest.spyOn(httpService, "get").mockReturnValue(of(geocoderResponse(90, [])));
+
+      const coordinates = await service.findConfidentCoordinates("Victoria", "Not a real road");
+
+      expect(coordinates).toBeNull();
+    });
+
+    it("returns null without calling the geocoder when there is no address", async () => {
+      const getSpy = jest.spyOn(httpService, "get");
+
+      const coordinates = await service.findConfidentCoordinates("Victoria", "");
+
+      expect(coordinates).toBeNull();
+      expect(getSpy).not.toHaveBeenCalled();
+    });
+
+    it("returns null when the geocoder call fails", async () => {
+      jest.spyOn(httpService, "get").mockReturnValue(throwError(() => new Error("Geocoder is down")));
+
+      const coordinates = await service.findConfidentCoordinates("Victoria", "2975 Jutland Road");
+
+      expect(coordinates).toBeNull();
+    });
   });
 });
