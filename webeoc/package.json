@@ -77,7 +77,7 @@
     "flatted": "^3.4.2",
     "path-to-regexp": "^8.4.0",
     "picomatch": "^4.0.4",
-    "minimatch": "^11.0.0",
+    "minimatch": "^11.0.8",
     "js-yaml": "^4.1.1",
     "multer": "2.5.0"
   }
