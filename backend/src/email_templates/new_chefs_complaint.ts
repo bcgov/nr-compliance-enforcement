@@ -39,7 +39,53 @@ export function generateNewComplaintEmailBody(params: GenerateNewComplaintEmailP
     ? `<a href="${escapeHtml(complaintUrl)}">#${escapeHtml(complaintId)}</a>`
     : `#${escapeHtml(complaintId)}`;
 
-  const detailRows = details
+  const attachmentSection = generateAttachmentSection(attachments, {
+    notAttachedLabel: "not attached, view it in NatSuite",
+    notAttachedNote:
+      "Some files were too large to attach or could not be retrieved. You can view all files on the complaint in NatSuite.",
+  });
+
+  const linkNote = complaintUrl ? "<p>You can view and manage the complaint in NatSuite using the link above.</p>" : "";
+
+  return `<p>Hello,</p>
+<p>A new ${escapeHtml(
+    complaintTypeDescription,
+  )} complaint ${complaintReference} has been submitted through the online complaint form and added to NatSuite.</p>
+${generateDetailsTable(details)}
+${attachmentSection}
+${linkNote}
+${generateFooter(supportEmail)}`;
+}
+
+export interface GenerateChefsHwcEmailParams {
+  confirmationId: string;
+  details: NewComplaintEmailDetail[];
+  attachments?: NewComplaintEmailAttachment[];
+  supportEmail?: string;
+}
+
+// Human wildlife conflict reports from the online form aren't added to NatSuite, so this email to the ECC is
+// the only place the details and files are sent.
+export function generateChefsHwcEmailBody(params: GenerateChefsHwcEmailParams): string {
+  const { confirmationId, details, attachments = [], supportEmail } = params;
+  const confirmation = escapeHtml(confirmationId);
+  
+  const supportContact = supportEmail ? escapeHtml(supportEmail) : "NatSuite support";
+
+  const attachmentSection = generateAttachmentSection(attachments, {
+    notAttachedLabel: "not attached",
+    notAttachedNote: `Some files were too large to attach or could not be retrieved. To get a copy, contact ${supportContact} with CHEFS confirmation ID ${confirmation}.`,
+  });
+
+  return `<p>Hello,</p>
+<p>A new human wildlife conflict report (CHEFS confirmation ID ${confirmation}) has been submitted through the online complaint form. It has not been added to NatSuite.</p>
+${generateDetailsTable(details)}
+${attachmentSection}
+${generateFooter(supportEmail)}`;
+}
+
+function generateDetailsTable(details: NewComplaintEmailDetail[]): string {
+  const rows = details
     .map(
       ({ label, value }) =>
         `  <tr>
@@ -49,44 +95,44 @@ export function generateNewComplaintEmailBody(params: GenerateNewComplaintEmailP
     )
     .join("\n");
 
-  const attachmentSection = generateAttachmentSection(attachments);
+  return `<table style="border-collapse: collapse;">
+${rows}
+</table>`;
+}
 
-  return `<p>Hello,</p>
-<p>A new ${escapeHtml(
-    complaintTypeDescription,
-  )} complaint ${complaintReference} has been submitted through the online complaint form and added to NatSuite.</p>
-<table style="border-collapse: collapse;">
-${detailRows}
-</table>
-${attachmentSection}
-${complaintUrl ? `<p>You can view and manage the complaint in NatSuite using the link above.</p>` : ""}
-<p>Please note this is an automated email from NatSuite.${
-    supportEmail ? ` If you need technical support, please contact ${escapeHtml(supportEmail)}.` : ""
-  }</p>
+function generateFooter(supportEmail?: string): string {
+  const supportNote = supportEmail ? ` If you need technical support, please contact ${escapeHtml(supportEmail)}.` : "";
+  return `<p>Please note this is an automated email from NatSuite.${supportNote}</p>
 `;
 }
 
-function generateAttachmentSection(attachments: NewComplaintEmailAttachment[]): string {
+// How files that couldn't be attached are described, depending on where the reader can find them.
+interface NotAttachedText {
+  notAttachedLabel: string;
+  notAttachedNote: string;
+}
+
+function generateAttachmentSection(
+  attachments: NewComplaintEmailAttachment[],
+  { notAttachedLabel, notAttachedNote }: NotAttachedText,
+): string {
   if (attachments.length === 0) {
     return "";
   }
 
+  const notAttachedSuffix = ` <em>- ${notAttachedLabel}</em>`;
   const items = attachments
-    .map(
-      ({ name, size, attached }) =>
-        `  <li>${escapeHtml(name)} (${escapeHtml(size)})${
-          attached ? "" : " <em>- not attached, view it in NatSuite</em>"
-        }</li>`,
-    )
+    .map(({ name, size, attached }) => {
+      const suffix = attached ? "" : notAttachedSuffix;
+      return `  <li>${escapeHtml(name)} (${escapeHtml(size)})${suffix}</li>`;
+    })
     .join("\n");
 
-  const notAttachedNote = attachments.some((attachment) => !attachment.attached)
-    ? `<p>Some files were too large to attach or could not be retrieved. You can view all files on the complaint in NatSuite.</p>`
-    : "";
+  const missingFilesNote = attachments.some((attachment) => !attachment.attached) ? `<p>${notAttachedNote}</p>` : "";
 
   return `<p><strong>Attachments</strong></p>
 <ul>
 ${items}
 </ul>
-${notAttachedNote}`;
+${missingFilesNote}`;
 }

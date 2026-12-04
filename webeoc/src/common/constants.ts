@@ -38,6 +38,11 @@ export const PROCESSING_APIS = {
   UPDATE_ACTION_TAKEN: "complaint/process/action-taken-update",
 };
 
+// NatSuite backend endpoints for CHEFS submissions that aren't staged as complaints.
+export const CHEFS_NOTIFICATION_APIS = {
+  HWC_COMPLAINT: "email/chefs-hwc-complaint",
+};
+
 export const CHEFS_APIS = {
   SUBMISSIONS: "submissions",
 };
