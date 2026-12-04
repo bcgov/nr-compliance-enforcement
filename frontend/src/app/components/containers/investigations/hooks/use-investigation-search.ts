@@ -204,13 +204,8 @@ export const useInvestigationSearch = () => {
       if (appUserGuid) {
         return { investigationStatus: "OPEN", primaryInvestigator: appUserGuid };
       }
-    } else if (UserService.hasRole(Roles.NROS)) {
-      if (UserService.hasRole(Roles.INSPECTOR) && defaultRegion) {
-        return { investigationStatus: "OPEN", region: defaultRegion.value };
-      }
-      if (appUserGuid) {
-        return { investigationStatus: "OPEN", primaryInvestigator: appUserGuid };
-      }
+    } else if (UserService.hasRole(Roles.NROS) && (appUserGuid)) {
+      return { investigationStatus: "OPEN", primaryInvestigator: appUserGuid };
     }
     return {};
   }, [appUserGuid, defaultRegion]);
