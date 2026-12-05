@@ -127,7 +127,7 @@ export async function selectItemById(selectId: string, optionText: string, page:
   await expect(input).toBeVisible();
   await input.evaluate((el) => el.scrollIntoView({ block: "center" }));
   // retry for 7s for async selectable list content to reduce flakes
-  const options = page.locator('[class*="__option"]').first();
+  const options = input.locator('[class*="__option"]').first();
   await expect(async () => {
     if (!(await options.isVisible())) {
       await input.click({ force: true });
