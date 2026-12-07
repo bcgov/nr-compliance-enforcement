@@ -24,10 +24,10 @@ export function generateInvestigationCollaboratorEmailBody(
 <p>As a collaborator, you can:
   <ul>
     <li>Access the investigation via the link above.</li>
-    <li>View the investigation to see changes over time.</li>
+    <li>View, edit and export investigation details.</li>
   </ul>
 </p>
-<p><strong><u>PLEASE DO NOT DELETE THIS EMAIL AS THE INVESTIGATION WILL NOT APPEAR IN YOUR LIST VIEW IN NATSUITE. You need to use the link above to open the investigation.</u></strong></p>
+<p><strong><u>PLEASE DO NOT DELETE THIS EMAIL AS THE INVESTIGATION MAY NOT APPEAR IN YOUR LIST VIEW IN NATSUITE. If it was sent by another agency, you will need to use the link above to open the investigation.</u></strong></p>
 <p>Please note this is an automated email from NatSuite generated on behalf of the person inviting you to collaborate. If you need assistance, please contact:
   <ul>
     <li>${senderEmailAddress} for information about the investigation and collaboration efforts.</li>
