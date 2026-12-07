@@ -4,7 +4,7 @@ CREATE TABLE
     investigation_party_guid uuid NOT NULL,
     object_guid_ref uuid NOT NULL,
     s3_version_ref character varying(512) NOT NULL,
-    filename character varying(512) NOT NULL,
+    filename_text character varying(512) NOT NULL,
     coms_created_date timestamp without time zone NOT NULL,
     thumb_object_guid_ref uuid,
     thumb_s3_version_ref character varying(512),
@@ -27,7 +27,7 @@ COMMENT ON COLUMN investigation_attachment_reference.investigation_party_guid IS
 
 COMMENT ON COLUMN investigation_attachment_reference.object_guid_ref IS 'The unique identifier of the attachment from COMS.';
 
-COMMENT ON COLUMN investigation_attachment_reference.filename IS 'The filename of the attachment from COMS.';
+COMMENT ON COLUMN investigation_attachment_reference.filename_text IS 'The filename of the attachment from COMS.';
 
 COMMENT ON COLUMN investigation_attachment_reference.coms_created_date IS 'The date the attachment was uploaded from COMS.  Used for sorting.';
 

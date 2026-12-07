@@ -400,7 +400,7 @@ model investigation_attachment_reference {
   investigation_party_guid                String              @db.Uuid
   object_guid_ref                         String              @db.Uuid
   s3_version_ref                          String              @db.VarChar(512)
-  filename                           String              @db.VarChar(512)
+  filename_text                           String              @db.VarChar(512)
   coms_created_date                       DateTime            @db.Timestamp(6)
   thumb_object_guid_ref                   String?             @db.Uuid
   thumb_s3_version_ref                    String?             @db.VarChar(512)
