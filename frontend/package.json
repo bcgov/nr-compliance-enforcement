@@ -1,7 +1,7 @@
 {
   "name": "nr-natsuite",
   "type": "module",
-  "version": "3.0.43",
+  "version": "3.0.54",
   "private": true,
   "dependencies": {
     "@fortawesome/fontawesome-svg-core": "6.7.2",
@@ -18,7 +18,7 @@
     "@tanstack/react-query": "5.101.4",
     "@testing-library/jest-dom": "5.17.0",
     "@testing-library/react": "14.3.1",
-    "@testing-library/user-event": "14.6.7",
+    "@testing-library/user-event": "14.6.13",
     "@tiptap/extension-placeholder": "3.31.3",
     "@tiptap/html": "3.31.3",
     "@tiptap/pm": "3.31.3",

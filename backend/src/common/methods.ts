@@ -47,6 +47,17 @@ export const formatDateTime = (input: string | undefined): string => {
   return format(Date.parse(input), "yyyy-MM-dd HH:mm:ss");
 };
 
+export const formatDateInTimeZone = (input: string | undefined, tz: string): string => {
+  if (!input) {
+    return "";
+  }
+
+  const parsedDate = new Date(input);
+  const utcDate = toDate(parsedDate, { timeZone: "UTC" });
+  const zonedDate = toZonedTime(utcDate, tz);
+  return format(zonedDate, "yyyy-MM-dd", { timeZone: tz });
+};
+
 //--
 //-- attempt to format a phone number using the 10 digit NA format
 //-- if the number can't be formatted return the value provided
@@ -131,6 +142,10 @@ export const getAgenciesFromRoles = (roles: string[]): string[] => {
     .filter((role) => roles.includes(role))
     .map((role) => roleToAgencyMap[role]);
 };
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export const isUuid = (value: unknown): value is UUID => typeof value === "string" && UUID_PATTERN.test(value);
 
 // strip provider suffix (eg @idir)
 export const normalizeGuid = (guid: string): string => {

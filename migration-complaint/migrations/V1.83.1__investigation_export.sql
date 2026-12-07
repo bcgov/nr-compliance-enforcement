@@ -1,0 +1,1 @@
+INSERT INTO complaint.configuration VALUES ('INVTMPL', '', 'CDOGS Hash for Investigation Template', true, 'postgres', NOW(), 'postgres', NOW());

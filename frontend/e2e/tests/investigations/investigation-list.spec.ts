@@ -25,10 +25,11 @@ test.describe("Investigation List View", () => {
     await expect(tableHeaders.nth(2)).toContainText("Date opened");
     await expect(tableHeaders.nth(3)).toContainText("Community");
     await expect(tableHeaders.nth(4)).toContainText("Location/address");
-    await expect(tableHeaders.nth(5)).toContainText("Status");
-    await expect(tableHeaders.nth(6)).toContainText("Primary investigator");
-    await expect(tableHeaders.nth(7)).toContainText("Admin support");
-    await expect(tableHeaders.nth(8)).toContainText("Last updated");
+    await expect(tableHeaders.nth(5)).toContainText("Party of interest");
+    await expect(tableHeaders.nth(6)).toContainText("Status");
+    await expect(tableHeaders.nth(7)).toContainText("Primary investigator");
+    await expect(tableHeaders.nth(8)).toContainText("Admin support");
+    await expect(tableHeaders.nth(9)).toContainText("Last updated");
   });
 
   test("it navigates to investigation details", async ({ page }) => {

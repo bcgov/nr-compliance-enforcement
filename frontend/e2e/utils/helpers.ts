@@ -126,8 +126,14 @@ export async function selectItemById(selectId: string, optionText: string, page:
   const input = page.locator(`#${selectId}`).first();
   await expect(input).toBeVisible();
   await input.evaluate((el) => el.scrollIntoView({ block: "center" }));
-  await input.click({ force: true });
-  await page.waitForSelector('[class*="__option"]', { state: "visible", timeout: 5000 });
+  // retry for 7s for async selectable list content to reduce flakes
+  const options = input.locator('[class*="__option"]').first();
+  await expect(async () => {
+    if (!(await options.isVisible())) {
+      await input.click({ force: true });
+    }
+    await expect(options).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 7000 });
   await page.keyboard.type(optionText);
   await page.keyboard.press("Enter");
 }

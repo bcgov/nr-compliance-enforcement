@@ -27,7 +27,7 @@ test.describe("Investigation Filters", () => {
     // Verify results have Open status
     const rows = page.locator("#investigation-list tbody tr");
     const firstRow = rows.first();
-    await expect(firstRow.locator("td").nth(5).locator(".badge")).toContainText("Open");
+    await expect(firstRow.locator("td").nth(6).locator(".badge")).toContainText("Open");
   });
 
   test("it clears filters", async ({ page }) => {

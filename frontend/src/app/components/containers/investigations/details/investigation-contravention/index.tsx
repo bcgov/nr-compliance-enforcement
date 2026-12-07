@@ -5,7 +5,7 @@ import { useModalDirtyWarning } from "@/app/hooks/use-unsaved-changes-warning";
 import { openModal } from "@/app/store/reducers/app";
 import { MULTI_STEP_MODAL } from "@/app/types/modal/modal-types";
 import { Contravention, EnforcementAction, Investigation, InvestigationParty } from "@/generated/graphql";
-import { FC, useMemo } from "react";
+import { FC, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "react-bootstrap";
 import { PartyBadges } from "@/app/components/containers/parties/party-badges";
@@ -13,6 +13,7 @@ import { useInvestigationReadOnly } from "../../hooks/use-investigation-read-onl
 import { EnforcementActionViewEditContent } from "./enforcement-action-view-edit-content";
 import { useEnforcementActionAttachmentIds } from "./hooks/use-enforcement-action-attachment-ids";
 import { getPartyName, isPartyProfileComplete } from "@/app/common/party-name";
+import { exportInvestigation } from "@/app/store/reducers/documents-thunks";
 
 interface InvestigationContraventionProps {
   investigationGuid: string;
@@ -31,6 +32,17 @@ export const InvestigationContraventions: FC<InvestigationContraventionProps> = 
   const enforcementActionsWithAttachments = useEnforcementActionAttachmentIds(investigationGuid);
   const contraventions = investigationData?.contraventions;
   const parties = (investigationData?.parties ?? []) as InvestigationParty[];
+
+  const [isExporting, setIsExporting] = useState<boolean>(false);
+
+  // Disabled while the PDF generates so a double-click doesn't download two copies
+  const handleExportClick = async () => {
+    setIsExporting(true);
+    await dispatch(
+      exportInvestigation(investigationGuid, investigationData?.name ?? "", ["contraventions"], "Contraventions"),
+    );
+    setIsExporting(false);
+  };
 
   const isPublishedParty = (party: InvestigationParty): boolean => {
     const invParty = party as InvestigationParty;
@@ -243,6 +255,18 @@ export const InvestigationContraventions: FC<InvestigationContraventionProps> = 
           <h2 className="mb-0">Contraventions</h2>
         </div>
         <div className="col-auto">
+          {/* Not disabled when read-only: closed investigations can still be exported */}
+          <Button
+            id="export-contraventions-button"
+            variant="outline-primary"
+            size="sm"
+            className="me-2"
+            onClick={handleExportClick}
+            disabled={isExporting}
+          >
+            <i className="bi bi-file-earmark-pdf me-1" /> {/**/}
+            Export
+          </Button>
           <Button
             id="details-screen-edit-button"
             variant="primary"
