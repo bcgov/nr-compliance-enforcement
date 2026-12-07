@@ -53,11 +53,10 @@ describe("BcGeoCoderService", () => {
   describe("findConfidentCoordinates", () => {
     const mockCoordinates = [-123.3776552, 48.4406837];
 
-    // Builds a geocoder response with the given minimum score and one feature per set of coordinates
-    const geocoderResponse = (minScore: number, featureCoordinates: number[][]): AxiosResponse => ({
+    // Builds a geocoder response with one feature per set of coordinates, each with the given score
+    const geocoderResponse = (score: number, featureCoordinates: number[][]): AxiosResponse => ({
       data: {
-        minScore,
-        features: featureCoordinates.map((coordinates) => ({ geometry: { coordinates } })),
+        features: featureCoordinates.map((coordinates) => ({ geometry: { coordinates }, properties: { score } })),
       },
       status: 200,
       statusText: "OK",

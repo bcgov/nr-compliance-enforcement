@@ -199,18 +199,47 @@ describe("StagingComplaintService", () => {
       expect(savedComplaintJson()).toMatchObject({ address_coordinates_lat: "", address_coordinates_long: "" });
     });
 
-    it("does not stage an edit when a resent complaint geocodes to the previously staged coordinates", async () => {
+    describe("when the complaint was already staged with coordinates", () => {
       const previouslyStaged = {
         ...complaintWithoutCoordinates,
         address_coordinates_lat: "48.4406837",
         address_coordinates_long: "-123.3776552",
       };
-      stagingRepository.createQueryBuilder.mockReturnValue(queryBuilderReturning({ complaintJsonb: previouslyStaged }));
-      bcGeoCoderService.findConfidentCoordinates.mockResolvedValue(geocodedCoordinates);
 
-      await service.stageNewComplaint({ ...complaintWithoutCoordinates });
+      beforeEach(() => {
+        stagingRepository.createQueryBuilder.mockReturnValue(
+          queryBuilderReturning({ complaintJsonb: previouslyStaged }),
+        );
+      });
 
-      expect(stagingRepository.save).not.toHaveBeenCalled();
+      it("reuses the staged coordinates without geocoding, so an unchanged resend is not staged as an edit", async () => {
+        await service.stageNewComplaint({ ...complaintWithoutCoordinates });
+
+        expect(bcGeoCoderService.findConfidentCoordinates).not.toHaveBeenCalled();
+        expect(stagingRepository.save).not.toHaveBeenCalled();
+      });
+
+      it("keeps the staged coordinates on an edit that doesn't change the location", async () => {
+        await service.stageNewComplaint({ ...complaintWithoutCoordinates, cos_call_details: "Updated details" });
+
+        expect(bcGeoCoderService.findConfidentCoordinates).not.toHaveBeenCalled();
+        expect(savedComplaintJson()).toMatchObject({
+          address_coordinates_lat: "48.4406837",
+          address_coordinates_long: "-123.3776552",
+        });
+      });
+
+      it("geocodes the new address on an edit that changes the location", async () => {
+        bcGeoCoderService.findConfidentCoordinates.mockResolvedValue([-123.1, 48.1]);
+
+        await service.stageNewComplaint({ ...complaintWithoutCoordinates, address: "100 Changed Road" });
+
+        expect(bcGeoCoderService.findConfidentCoordinates).toHaveBeenCalledWith("Victoria", "100 Changed Road");
+        expect(savedComplaintJson()).toMatchObject({
+          address_coordinates_lat: "48.1",
+          address_coordinates_long: "-123.1",
+        });
+      });
     });
   });
 });
