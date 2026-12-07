@@ -20,6 +20,19 @@ const SEARCH_INVESTIGATIONS = gql`
         fileCoordinatorGuid
         adminSupportGuids
         description
+        parties {
+          partyIdentifier
+          partyAssociationRole
+          placeholderName
+          person {
+            firstName
+            middleNames
+            lastName
+          }
+          business {
+            name
+          }
+        }
         investigationStatus {
           investigationStatusCode
           shortDescription
