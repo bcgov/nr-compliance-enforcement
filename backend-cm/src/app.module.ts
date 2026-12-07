@@ -103,6 +103,7 @@ import { FacialHairStyleCodeModule } from "src/shared/facial_hair_style_code/fac
 import { InvestigationAttachmentReferenceModule } from "src/investigation/investigation_attachment_reference/investigation_attachment_reference.module";
 import { SpeciesCodeModule } from "src/shared/species_code/species_code.module";
 import { WildlifeManagementUnitCodeModule } from "src/shared/wildlife_management_unit_code/wildlife_management_unit_code.module";
+import { IcbcImportModule } from "src/investigation/icbc_import/icbc_import.module";
 
 @Module({
   imports: [
@@ -204,6 +205,7 @@ import { WildlifeManagementUnitCodeModule } from "src/shared/wildlife_management
     InvestigationAttachmentReferenceModule,
     SpeciesCodeModule,
     WildlifeManagementUnitCodeModule,
+    IcbcImportModule,
   ],
   controllers: [AppController],
   providers: [

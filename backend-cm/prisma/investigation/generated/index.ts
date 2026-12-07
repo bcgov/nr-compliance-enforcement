@@ -9,6 +9,8 @@ import { enforcement_action_code_agency_xref as _enforcement_action_code_agency_
 import { enforcement_action_h as _enforcement_action_h } from "./enforcement_action_h";
 import { exhibit as _exhibit } from "./exhibit";
 import { flyway_schema_history as _flyway_schema_history } from "./flyway_schema_history";
+import { icbc_import as _icbc_import } from "./icbc_import";
+import { icbc_import_h as _icbc_import_h } from "./icbc_import_h";
 import { investigation as _investigation } from "./investigation";
 import { investigation_address as _investigation_address } from "./investigation_address";
 import { investigation_alias as _investigation_alias } from "./investigation_alias";
@@ -75,6 +77,8 @@ export namespace PrismaModel {
   export class enforcement_action_h extends _enforcement_action_h {}
   export class exhibit extends _exhibit {}
   export class flyway_schema_history extends _flyway_schema_history {}
+  export class icbc_import extends _icbc_import {}
+  export class icbc_import_h extends _icbc_import_h {}
   export class investigation extends _investigation {}
   export class investigation_address extends _investigation_address {}
   export class investigation_alias extends _investigation_alias {}
@@ -141,6 +145,8 @@ export namespace PrismaModel {
     enforcement_action_h,
     exhibit,
     flyway_schema_history,
+    icbc_import,
+    icbc_import_h,
     investigation,
     investigation_address,
     investigation_alias,

@@ -15,6 +15,8 @@ import { Agency } from "@apptypes/app/code-tables/agency";
 import UserService from "@service/user-service";
 import { Roles } from "@apptypes/app/roles";
 import { escapeCsvCell } from "@common/methods";
+import { isFeatureActive } from "@store/reducers/app";
+import { FEATURE_TYPES } from "@constants/feature-flag-types";
 import "@assets/sass/user-management.scss";
 import { useFormDirtyState } from "@/app/hooks/use-unsaved-changes-warning";
 import { UserList } from "./user-list";
@@ -206,6 +208,7 @@ export const SelectUser: FC<SelectUserProps> = ({
   const [sortDirection, setSortDirection] = useState<string>(SORT_TYPES.ASC);
 
   const isGlobalAdmin = UserService.hasRole(Roles.GLOBAL_ADMINISTRATOR);
+  const icbcImportFeatureOn = useAppSelector(isFeatureActive(FEATURE_TYPES.ICBC_IMPORT));
   const userAgency = UserService.getUserAgency();
   const allowedAgencies = new Set([userAgency, AgencyType.SECTOR]);
 
@@ -347,6 +350,14 @@ export const SelectUser: FC<SelectUserProps> = ({
         <div className="comp-page-title-container">
           <h3>User administration</h3>
           <div className="admin-header-buttons">
+            {isGlobalAdmin && icbcImportFeatureOn && (
+              <Button
+                variant="outline-primary"
+                onClick={() => navigate("/admin/icbc")}
+              >
+                <i className="comp-sidenav-item-icon bi bi-upload"></i>ICBC import
+              </Button>
+            )}
             <Button
               variant="outline-primary"
               onClick={() => navigate("/admin/laws")}
@@ -362,7 +373,7 @@ export const SelectUser: FC<SelectUserProps> = ({
               </Button>
             )}
             <Button
-              variant="primary"
+              variant="outline-primary"
               onClick={handleAddNewUser}
             >
               <i className="comp-sidenav-item-icon bi bi-plus-circle"></i>Add new user

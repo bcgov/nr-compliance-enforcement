@@ -15,7 +15,7 @@ export class investigation_attachment_reference {
   s3_version_ref: string;
 
   @ApiProperty({ type: String })
-  filename_text: string;
+  filename: string;
 
   @ApiProperty({ type: Date })
   coms_created_date: Date;

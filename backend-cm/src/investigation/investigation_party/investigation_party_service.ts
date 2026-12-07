@@ -344,7 +344,7 @@ export class InvestigationPartyService {
                   create: input.attachmentReferences.map((ar) => ({
                     object_guid_ref: ar.objectId,
                     s3_version_ref: ar.version,
-                    filename_text: ar.fileName,
+                    filename: ar.fileName,
                     coms_created_date: ar.createdAt,
                     thumb_object_guid_ref: ar.thumbObjectId,
                     thumb_s3_version_ref: ar.thumbVersion,
@@ -1284,7 +1284,7 @@ export class InvestigationPartyService {
               create: attachmentReferences.map((ar) => ({
                 object_guid_ref: ar.objectId,
                 s3_version_ref: ar.version,
-                filename_text: ar.fileName,
+                filename: ar.fileName,
                 coms_created_date: ar.createdAt,
                 thumb_object_guid_ref: ar.thumbObjectId,
                 thumb_s3_version_ref: ar.thumbVersion,

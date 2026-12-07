@@ -213,6 +213,7 @@ export const GET_INVESTIGATION = gql`
               fineAmount
               paidAmount
               ticketNumber
+              contraventionNumber
               paidDate
               ticketTypeCode
               appealHearingDate

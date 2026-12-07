@@ -86,6 +86,7 @@ import { mapPrismaInvestigationBusinessPersonXrefToInvestigationBusinessPersonXr
 import { mapPrismaInvestigationBusinessPersonAddressXrefToInvestigationBusinessPersonAddressXref } from "src/investigation/investigation_business_person_address_xref/dto/investigation_business_person_address_xref";
 import { mapPrismaSpeciesCodeToSpeciesCode } from "src/shared/species_code/dto/species_code";
 import { mapPrismaWMUCodeToWMUCode } from "src/shared/wildlife_management_unit_code/dto/wildlife_management_unit_code";
+import { mapPrismaIcbcImportToIcbcImport } from "src/investigation/icbc_import/dto/icbc_import";
 
 export const initializeMappings = (mapper: Mapper) => {
   // Shared Mappings
@@ -174,6 +175,7 @@ export const initializeMappings = (mapper: Mapper) => {
   mapPrismaInvestigationAttachmentReferenceToInvestigationAttachmentReference(mapper);
   mapPrismaInvestigationBusinessPersonXrefToInvestigationBusinessPersonXref(mapper);
   mapPrismaInvestigationBusinessPersonAddressXrefToInvestigationBusinessPersonAddressXref(mapper);
+  mapPrismaIcbcImportToIcbcImport(mapper);
 
   // Inspection Mappings
   mapPrismaInspectionToInspection(mapper);

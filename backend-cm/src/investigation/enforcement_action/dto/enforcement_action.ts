@@ -50,6 +50,7 @@ type EnforcementActionDecisionFields = {
   fineAmount?: number;
   paidAmount?: number;
   ticketNumber?: string;
+  contraventionNumber?: number;
   paidDate?: Date;
   comment?: string;
   issuingOfficerIdentifier?: string;

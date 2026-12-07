@@ -61,7 +61,7 @@ export const mapPrismaInvestigationAttachmentReferenceToInvestigationAttachmentR
     ),
     forMember(
       (dest) => dest.fileName,
-      mapFrom((src) => src.filename_text),
+      mapFrom((src) => src.filename),
     ),
     forMember(
       (dest) => dest.createdAt,

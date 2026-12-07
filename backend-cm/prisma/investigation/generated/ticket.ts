@@ -49,6 +49,15 @@ export class ticket {
   @ApiPropertyOptional({ type: Number })
   paid_amount?: number;
 
+  @ApiProperty({ type: Number })
+  contravention_number: number;
+
+  @ApiPropertyOptional({ type: Number })
+  imported_paid_amount?: number;
+
+  @ApiPropertyOptional({ type: Date })
+  imported_paid_date?: Date;
+
   @ApiProperty({ type: () => enforcement_action })
   enforcement_action: enforcement_action;
 
