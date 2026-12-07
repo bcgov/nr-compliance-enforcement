@@ -22,9 +22,14 @@ export class ChefsApiService {
       this.logger.debug(`Fetching CHEFS submission ${submissionId}. API URL: ${apiUrl}`);
 
       const response = await axios.get<ChefsSubmissionResponse>(apiUrl, this._apiConfig);
-      const { confirmationId, submission } = response.data.submission;
+      const { confirmationId, createdAt, submission } = response.data.submission;
 
-      return { ...submission.data, chefs_confirmation_id: confirmationId, chefs_submission_id: submissionId };
+      return {
+        ...submission.data,
+        created_by_datetime: createdAt,
+        chefs_confirmation_id: confirmationId,
+        chefs_submission_id: submissionId,
+      };
     } catch (error) {
       this.logger.error("Error calling CHEFS Submission API:", error);
       throw error;

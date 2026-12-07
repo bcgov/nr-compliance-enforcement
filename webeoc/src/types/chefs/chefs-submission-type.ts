@@ -7,6 +7,7 @@ export interface ChefsSubmissionResponse {
     formVersionId: string;
     confirmationId: string;
     draft: boolean;
+    createdAt: string;
     submission: {
       data: ChefsSubmissionData;
     };
