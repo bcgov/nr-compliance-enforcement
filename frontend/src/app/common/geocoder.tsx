@@ -73,9 +73,10 @@ export const geocodeAddressIfNeeded = async (
   }
 
   const response = await fetchRawGeocoderResponse(area, address, dispatch);
+  const features = response?.features ?? [];
 
-  if (response?.features?.length === 1 && response.minScore >= MIN_CONFIDENCE_SCORE) {
-    return response.features[0].geometry.coordinates;
+  if (features.length === 1 && features[0].properties?.score >= MIN_CONFIDENCE_SCORE) {
+    return features[0].geometry.coordinates;
   }
 
   return originalCoordinates;
