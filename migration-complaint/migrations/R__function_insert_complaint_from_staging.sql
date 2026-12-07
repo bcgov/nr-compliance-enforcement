@@ -381,7 +381,7 @@ OR REPLACE FUNCTION complaint.insert_complaint_from_staging (_complaint_identifi
         _observed_ind_bool := FALSE;
       END IF;
 
-      IF _violation_code IN ('WASTE', 'PESTICDE', 'UNAUTHORIZ') THEN
+      IF _violation_code = 'WASTE' OR _violation_code = 'PESTICDE' THEN
         UPDATE complaint.complaint
         SET    owned_by_agency_code_ref = 'EPO', complaint_status_code = 'OPEN'
         WHERE  complaint_identifier = _complaint_identifier;

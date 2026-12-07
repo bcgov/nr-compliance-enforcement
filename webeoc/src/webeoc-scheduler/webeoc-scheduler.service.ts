@@ -18,7 +18,7 @@ import { HttpsProxyAgent } from "https-proxy-agent";
 
 const httpsProxyAgent = process.env.HTTPS_PROXY ? new HttpsProxyAgent(process.env.HTTPS_PROXY) : undefined;
 
-const CEEB_VIOLATION_TYPES = new Set(["Waste", "Unauthorized Waste Discharge", "Pesticide", "Pesticides"]);
+const CEEB_VIOLATION_TYPES = new Set(["Waste", "Pesticide", "Pesticides"]);
 
 @Injectable()
 export class WebEocScheduler {
@@ -309,7 +309,7 @@ export class WebEocScheduler {
   }
 
   // Filter the complaints to only include complaints with a given flag (indicating the type of data: complaint, update, action taken, etc), or complaints with a CEEB violation type
-  // (waste, unauthorized waste discharge or pesticides, which CEEB needs across all regions)
+  // (waste, or pesticides, which CEEB needs across all regions)
   private _filterComplaints(complaints: any[], flagName: string) {
     return complaints.filter((complaint: any) => {
       if (flagName === WEBEOC_FLAGS.COMPLAINTS) {
