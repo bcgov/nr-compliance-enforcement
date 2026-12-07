@@ -8,6 +8,7 @@ import {
   planAttachments,
   selectNewComplaintRecipients,
   shouldEmailAttachments,
+  shouldLinkToComplaint,
 } from "./new-complaint-notification";
 import { generateNewComplaintEmailBody } from "../../email_templates/new_chefs_complaint";
 
@@ -194,5 +195,14 @@ describe("shouldEmailAttachments", () => {
     expect(shouldEmailAttachments("COS")).toBe(false);
     expect(shouldEmailAttachments("EPO")).toBe(false);
     expect(shouldEmailAttachments("PARKS")).toBe(false);
+  });
+});
+
+describe("shouldLinkToComplaint", () => {
+  it("doesn't link NROS emails to NatSuite", () => {
+    expect(shouldLinkToComplaint("NROS")).toBe(false);
+    expect(shouldLinkToComplaint("COS")).toBe(true);
+    expect(shouldLinkToComplaint("EPO")).toBe(true);
+    expect(shouldLinkToComplaint("PARKS")).toBe(true);
   });
 });

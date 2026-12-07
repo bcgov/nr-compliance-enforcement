@@ -974,6 +974,13 @@ export class InvestigationService {
         whereClause: where,
         includeClause: {
           investigation_status_code: true,
+          investigation_party: {
+            where: { active_ind: true, party_association_role_ref: "PTYOFINTRST" },
+            include: {
+              investigation_person: { where: { active_ind: true } },
+              investigation_business: { where: { active_ind: true } },
+            },
+          },
         },
         orderByClause: orderBy,
       },
