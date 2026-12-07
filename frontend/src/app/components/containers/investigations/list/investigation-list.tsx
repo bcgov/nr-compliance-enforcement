@@ -13,6 +13,16 @@ import { useInvestigationSearch } from "../hooks/use-investigation-search";
 import { SORT_TYPES } from "@constants/sort-direction";
 import Option from "@apptypes/app/option";
 import { formatDateObjectAsString, parseUTCTimestampToLocal } from "@/app/common/date-utils";
+import { OverlayTrigger, Tooltip } from "react-bootstrap";
+import { getPartyName } from "@/app/common/party-name";
+
+// Helper to get active parties, sorted
+const getPartyOfInterestNames = (investigation: Investigation): string[] =>
+  (investigation.parties ?? [])
+    .filter((party) => party?.partyAssociationRole === "PTYOFINTRST")
+    .map((party) => getPartyName(party))
+    .filter((name) => name && name !== "-")
+    .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: "base" }));
 
 type Props = {
   investigations: Investigation[];
@@ -95,6 +105,50 @@ export const InvestigationList: FC<Props> = ({ investigations, totalItems = 0, i
       isSortable: true,
       getValue: (investigation) => investigation.locationAddress ?? "",
       renderCell: (investigation) => investigation.locationAddress || "-",
+    },
+    {
+      label: "Party of interest",
+      headerClassName: "",
+      cellClassName: "",
+      isSortable: false,
+      getValue: (investigation) => getPartyOfInterestNames(investigation)[0] ?? "",
+      renderCell: (investigation) => {
+        const [first, ...others] = getPartyOfInterestNames(investigation);
+        if (!first) return "-";
+        return (
+          <>
+            {first}
+            {others.length > 0 && (
+              <OverlayTrigger
+                placement="bottom"
+                trigger={["hover", "click"]}
+                overlay={
+                  <Tooltip
+                    id={`tt-${investigation.investigationGuid}-party-of-interest`}
+                    className="comp-tooltip comp-tooltip-bottom collaborators-tooltip"
+                  >
+                    {others.map((name, index) => (
+                      <div
+                        className="d-flex justify-content-start"
+                        key={`${name}-${index}`}
+                      >
+                        {name}
+                      </div>
+                    ))}
+                  </Tooltip>
+                }
+              >
+                <span
+                  id={`investigation-list-party-of-interest-count-${investigation.investigationGuid}`}
+                  className="comp-header-assignee-count fw-bold"
+                >
+                  +{others.length}
+                </span>
+              </OverlayTrigger>
+            )}
+          </>
+        );
+      },
     },
     {
       label: "Status",
