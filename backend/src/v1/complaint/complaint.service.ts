@@ -2124,9 +2124,14 @@ export class ComplaintService {
       }
     }
 
-    const coordinates = await this._bcGeoCoderService.findConfidentCoordinates(communityName, model.locationSummary);
-    if (coordinates) {
-      model.location = { type: "Point", coordinates };
+    if (model.locationSummary) {
+      const coordinates = await this._bcGeoCoderService.findConfidentCoordinates(
+        communityName ?? "",
+        model.locationSummary,
+      );
+      if (coordinates) {
+        model.location = { type: "Point", coordinates };
+      }
     }
   };
 
