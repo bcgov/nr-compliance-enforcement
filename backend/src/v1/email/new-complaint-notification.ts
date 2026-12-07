@@ -146,6 +146,11 @@ const AGENCIES_RECEIVING_ATTACHMENTS = new Set(["NROS"]);
 
 export const shouldEmailAttachments = (agencyCode: string): boolean => AGENCIES_RECEIVING_ATTACHMENTS.has(agencyCode);
 
+// NROS forward these emails to FrontCounter BC, who don't use NatSuite, so the complaint isn't linked.
+const AGENCIES_WITHOUT_COMPLAINT_LINK = new Set(["NROS"]);
+
+export const shouldLinkToComplaint = (agencyCode: string): boolean => !AGENCIES_WITHOUT_COMPLAINT_LINK.has(agencyCode);
+
 // Human wildlife conflict reports from the online form go to the ECC instead of NatSuite.
 // ECC_EMAIL can list several addresses, separated by commas.
 export const getEccRecipients = (): string[] => {

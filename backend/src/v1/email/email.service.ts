@@ -33,6 +33,7 @@ import {
   NewComplaintNotification,
   selectNewComplaintRecipients,
   shouldEmailAttachments,
+  shouldLinkToComplaint,
 } from "./new-complaint-notification";
 import { FeatureFlagService } from "../../v1/feature_flag/feature_flag.service";
 import { SendInvestigationCollaboratorEmailDto } from "../../v1/email/dto/send_investigation_collaborator_email.dto";
@@ -380,7 +381,7 @@ export class EmailService {
     const emailBody = generateNewComplaintEmailBody({
       complaintId,
       complaintTypeDescription,
-      complaintUrl: buildComplaintUrl(complaintType, complaintId),
+      complaintUrl: shouldLinkToComplaint(agencyCode) ? buildComplaintUrl(complaintType, complaintId) : undefined,
       details: buildNewComplaintDetails(notification, communityName, parkName),
       attachments: attachmentList,
       supportEmail: process.env.CEDS_EMAIL,
