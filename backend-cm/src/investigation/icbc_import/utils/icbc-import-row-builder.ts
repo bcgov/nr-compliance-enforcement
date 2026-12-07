@@ -7,7 +7,7 @@ import {
   ICBC_AGENCY_CODE,
   ICBC_STATUS_TO_TICKET_MAPPING,
 } from "../icbc_import.constants";
-import { IcbcLine } from "./icbc-file-parser";
+import { IcbcLine, IcbcRecord } from "./icbc-file-parser";
 
 export interface IcbcTicketUpdate {
   ticketGuid: string;
@@ -21,6 +21,24 @@ export interface IcbcImportRowChanges {
   warnings: IcbcImportWarning[];
   ticketUpdate?: IcbcTicketUpdate;
 }
+
+const compareIcbcPayment = (record: IcbcRecord, ticket: Ticket) => {
+  const icbcPaidDate = record.paymentDate;
+  const icbcPaidAmount =
+    icbcPaidDate === null ? null : Number((record.fineAmount - record.outstandingAmount).toFixed(2));
+  const ticketPaidAmount = ticket.paidAmount == null ? null : Number(ticket.paidAmount);
+  const ticketPaidDate = toDateString(ticket.paidDate);
+  const importedPaidAmount = ticket.importedPaidAmount == null ? null : Number(ticket.importedPaidAmount);
+  const importedPaidDate = toDateString(ticket.importedPaidDate);
+  return {
+    icbcPaidAmount,
+    icbcPaidDate,
+    ticketPaidAmount,
+    ticketPaidDate,
+    isOfficerEnteredPayment: ticketPaidAmount !== importedPaidAmount || ticketPaidDate !== importedPaidDate,
+    isPaymentChanged: icbcPaidAmount !== ticketPaidAmount || icbcPaidDate !== ticketPaidDate,
+  };
+};
 
 export const buildIcbcImportRowChanges = (
   { lineNumber, record }: IcbcLine,
@@ -74,15 +92,9 @@ export const buildIcbcImportRowChanges = (
   }
 
   const icbcFine = record.fineAmount;
-  const icbcPaidDate = record.paymentDate;
-  const icbcPaidAmount = icbcPaidDate === null ? null : Number((icbcFine - record.outstandingAmount).toFixed(2));
   const ticketFine = Number(ticket.fineAmount);
-  const ticketPaidAmount = ticket.paidAmount == null ? null : Number(ticket.paidAmount);
-  const ticketPaidDate = toDateString(ticket.paidDate);
-  const importedPaidAmount = ticket.importedPaidAmount == null ? null : Number(ticket.importedPaidAmount);
-  const importedPaidDate = toDateString(ticket.importedPaidDate);
-  const isOfficerEnteredPayment = ticketPaidAmount !== importedPaidAmount || ticketPaidDate !== importedPaidDate;
-  const isPaymentChanged = icbcPaidAmount !== ticketPaidAmount || icbcPaidDate !== ticketPaidDate;
+  const { icbcPaidAmount, icbcPaidDate, ticketPaidAmount, ticketPaidDate, isOfficerEnteredPayment, isPaymentChanged } =
+    compareIcbcPayment(record, ticket);
 
   const warnings: IcbcImportWarning[] = [];
   if (icbcFine !== ticketFine) {
@@ -97,7 +109,7 @@ export const buildIcbcImportRowChanges = (
     warnings.push(
       warning(
         ICBC_IMPORT_WARNINGS.OFFICER_PAYMENT_OVERWRITTEN,
-        `NatSuite paid amount ${ticketPaidAmount === null ? "none" : ticketPaidAmount.toFixed(2)}, paid date ${ticketPaidDate ?? "none"}`,
+        `NatSuite paid amount ${ticketPaidAmount?.toFixed(2) ?? "none"}, paid date ${ticketPaidDate ?? "none"}`,
       ),
     );
   }

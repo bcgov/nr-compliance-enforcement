@@ -56,6 +56,20 @@ const CREATE_ICBC_IMPORT = gql`
 const displayDate = (date: string) =>
   formatDateObjectAsString(parseUTCDateToLocal(date, null), { format: "date", whenAbsent: "—" });
 
+const getReportDateMessage = (validation: IcbcImport | null) => {
+  if (!validation?.lastReportDate) return null;
+  const { reportDate, lastReportDate } = validation;
+  if (reportDate < lastReportDate) {
+    return `Report date is older than the last imported file (${displayDate(lastReportDate)})`;
+  }
+  if (
+    differenceInCalendarMonths(parseUTCDateToLocal(reportDate, null)!, parseUTCDateToLocal(lastReportDate, null)!) > 1
+  ) {
+    return `Report date is more than a month after the last imported file (${displayDate(lastReportDate)})`;
+  }
+  return null;
+};
+
 export const IcbcImportManagement: FC = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
@@ -68,19 +82,7 @@ export const IcbcImportManagement: FC = () => {
   const icbcImport = result ?? validation;
   const reviewCount = icbcImport?.warnings.length ?? 0;
 
-  const olderReportDateMessage =
-    validation?.lastReportDate && validation.reportDate < validation.lastReportDate
-      ? `Report date is older than the last imported file (${displayDate(validation.lastReportDate)})`
-      : null;
-
-  const reportDateGapMessage =
-    validation?.lastReportDate &&
-    differenceInCalendarMonths(
-      parseUTCDateToLocal(validation.reportDate, null)!,
-      parseUTCDateToLocal(validation.lastReportDate, null)!,
-    ) > 1
-      ? `Report date is more than a month after the last imported file (${displayDate(validation.lastReportDate)})`
-      : null;
+  const reportDateMessage = getReportDateMessage(validation);
 
   const importMutation = useGraphQLMutation<{ createIcbcImport: IcbcImport }>(CREATE_ICBC_IMPORT, {
     invalidateQueries: ["icbcImports"],
@@ -124,8 +126,7 @@ export const IcbcImportManagement: FC = () => {
           title: "Import ICBC file",
           warnings: [
             ...(validation.isAlreadyImported ? [ICBC_FILE_ALREADY_IMPORTED_MESSAGE] : []),
-            ...(olderReportDateMessage ? [olderReportDateMessage] : []),
-            ...(reportDateGapMessage ? [reportDateGapMessage] : []),
+            ...(reportDateMessage ? [reportDateMessage] : []),
             ...(reviewCount > 0 ? [`${reviewCount} row(s) need review`] : []),
           ],
           description: `${validation.updateCount} ticket(s) will be updated. Are you sure you want to import this file?`,
@@ -183,22 +184,13 @@ export const IcbcImportManagement: FC = () => {
                   <span>{ICBC_FILE_ALREADY_IMPORTED_MESSAGE}</span>
                 </Alert>
               )}
-              {!result && olderReportDateMessage && (
+              {!result && reportDateMessage && (
                 <Alert
                   className="comp-complaint-details-alert mt-3"
                   variant="warning"
                 >
                   <i className="bi bi-exclamation-triangle-fill pe-2"></i>
-                  <span>{olderReportDateMessage}</span>
-                </Alert>
-              )}
-              {!result && reportDateGapMessage && (
-                <Alert
-                  className="comp-complaint-details-alert mt-3"
-                  variant="warning"
-                >
-                  <i className="bi bi-exclamation-triangle-fill pe-2"></i>
-                  <span>{reportDateGapMessage}</span>
+                  <span>{reportDateMessage}</span>
                 </Alert>
               )}
             </dl>

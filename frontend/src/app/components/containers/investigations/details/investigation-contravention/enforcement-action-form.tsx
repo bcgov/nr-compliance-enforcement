@@ -383,12 +383,14 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
   });
 
   const getNextContraventionNumber = (ticketNumber: string): string => {
-    const usedNumbers = (investigationData?.getInvestigation?.contraventions ?? [])
-      .flatMap((investigationContravention) => investigationContravention?.investigationParty ?? [])
-      .flatMap((investigationParty) => investigationParty?.enforcementActions ?? [])
-      .filter((action) => action?.ticket?.ticketNumber === ticketNumber.trim().toUpperCase())
-      .map((action) => `${action?.ticket?.contraventionNumber}`);
-    return CONTRAVENTION_NUMBER_OPTIONS.find((option) => !usedNumbers.includes(option.value))?.value ?? "1";
+    const usedNumbers = new Set(
+      (investigationData?.getInvestigation?.contraventions ?? [])
+        .flatMap((investigationContravention) => investigationContravention?.investigationParty ?? [])
+        .flatMap((investigationParty) => investigationParty?.enforcementActions ?? [])
+        .filter((action) => action?.ticket?.ticketNumber === ticketNumber.trim().toUpperCase())
+        .map((action) => `${action?.ticket?.contraventionNumber}`),
+    );
+    return CONTRAVENTION_NUMBER_OPTIONS.find((option) => !usedNumbers.has(option.value))?.value ?? "1";
   };
 
   const validateForm = async (): Promise<boolean> => {
