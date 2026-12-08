@@ -5,6 +5,8 @@ CREATE TABLE ticket_payment (
     ticket_outcome_code character varying(16) NOT NULL,
     paid_amount numeric(10, 2),
     paid_date date,
+    fine_amount numeric(10, 2) NOT NULL,
+    outstanding_amount numeric(10, 2) NOT NULL,
     create_user_id character varying(32) NOT NULL,
     create_utc_timestamp timestamp without time zone NOT NULL DEFAULT now(),
     update_user_id character varying(32),
@@ -35,6 +37,10 @@ COMMENT ON COLUMN ticket_payment.ticket_outcome_code IS 'The status the ICBC imp
 COMMENT ON COLUMN ticket_payment.paid_amount IS 'The total amount paid on the violation ticket as of the report date of the ICBC import.';
 
 COMMENT ON COLUMN ticket_payment.paid_date IS 'The payment date the ICBC import set on the violation ticket.';
+
+COMMENT ON COLUMN ticket_payment.fine_amount IS 'The fine amount of the violation ticket as reported in the ICBC import.';
+
+COMMENT ON COLUMN ticket_payment.outstanding_amount IS 'The amount outstanding on the violation ticket as reported in the ICBC import.';
 
 COMMENT ON COLUMN ticket_payment.create_user_id IS 'The id of the user that created the ticket payment record.';
 

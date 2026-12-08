@@ -1230,6 +1230,8 @@ model ticket_payment {
   ticket_outcome_code                                                         String              @db.VarChar(16)
   paid_amount                                                                 Decimal?            @db.Decimal(10, 2)
   paid_date                                                                   DateTime?           @db.Date
+  fine_amount                                                                 Decimal             @db.Decimal(10, 2)
+  outstanding_amount                                                          Decimal             @db.Decimal(10, 2)
   create_user_id                                                              String              @db.VarChar(32)
   create_utc_timestamp                                                        DateTime            @default(now()) @db.Timestamp(6)
   update_user_id                                                              String?             @db.VarChar(32)

@@ -14,6 +14,8 @@ export interface IcbcTicketUpdate {
   ticketOutcomeCode: string;
   paidAmount: number | null;
   paidDate: Date | null;
+  fineAmount: number;
+  outstandingAmount: number;
 }
 
 export interface IcbcImportRowChanges {
@@ -135,6 +137,8 @@ export const buildIcbcImportRowChanges = (
       ticketOutcomeCode,
       paidAmount: icbcPaidAmount,
       paidDate: icbcPaidDate === null ? null : toDate(icbcPaidDate),
+      fineAmount: icbcFine,
+      outstandingAmount: record.outstandingAmount,
     },
   };
 };

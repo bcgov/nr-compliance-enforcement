@@ -142,6 +142,8 @@ export class IcbcImportService {
           ticket_outcome_code: ticketUpdate.ticketOutcomeCode,
           paid_amount: ticketUpdate.paidAmount,
           paid_date: ticketUpdate.paidDate,
+          fine_amount: ticketUpdate.fineAmount,
+          outstanding_amount: ticketUpdate.outstandingAmount,
           create_user_id: this.user.getIdirUsername(),
           create_utc_timestamp: new Date(),
         })),

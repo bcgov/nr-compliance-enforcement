@@ -22,6 +22,12 @@ export class ticket_payment {
   @ApiPropertyOptional({ type: Date })
   paid_date?: Date;
 
+  @ApiProperty({ type: Number })
+  fine_amount: number;
+
+  @ApiProperty({ type: Number })
+  outstanding_amount: number;
+
   @ApiProperty({ type: String })
   create_user_id: string;
 

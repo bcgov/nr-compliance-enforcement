@@ -58,6 +58,8 @@ describe("buildIcbcImportRowChanges", () => {
         ticketOutcomeCode: "GBPA",
         paidAmount: 345,
         paidDate: toDate("2026-09-15"),
+        fineAmount: 345,
+        outstandingAmount: 0,
       },
     });
   });
@@ -88,6 +90,8 @@ describe("buildIcbcImportRowChanges", () => {
       ticketOutcomeCode: "INDI",
       paidAmount: null,
       paidDate: null,
+      fineAmount: 345,
+      outstandingAmount: 0,
     });
     expect(result.warnings).toEqual([]);
   });
