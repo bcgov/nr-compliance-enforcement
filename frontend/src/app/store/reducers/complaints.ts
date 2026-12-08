@@ -47,7 +47,6 @@ import { generateExportComplaintInputParams } from "@/app/store/reducers/documen
 import { SectorComplaint } from "@/app/types/app/complaints/sector-complaint";
 import { getAttachments } from "@/app/store/reducers/attachments";
 import AttachmentEnum from "@/app/constants/attachment-enum";
-import { geocodeAddressIfNeeded } from "@/app/common/geocoder";
 import { formatDateObjectAsString, parseUTCDateToLocal } from "@/app/common/date-utils";
 import { CODE_TABLE_TYPES } from "@/app/constants/code-table-types";
 import { Species } from "@/app/types/app/code-tables/species";
@@ -640,32 +639,9 @@ export const updateGeneralIncidentComplaintStatus =
 
 export const updateComplaintById =
   (complaint: ComplaintDtoAlias, complaintType: string): AppThunk =>
-  async (dispatch, getState) => {
+  async (dispatch) => {
     try {
       const { id } = complaint;
-
-      const {
-        codeTables: { "area-codes": areaCodes },
-      } = getState();
-
-      const {
-        location,
-        locationSummary,
-        organization: { area: community },
-      } = complaint as Complaint;
-      const { coordinates } = location;
-      const selectedCommunity = areaCodes.find(({ area }) => area === community);
-
-      const resolvedCoordinates = await geocodeAddressIfNeeded(
-        selectedCommunity?.areaName,
-        locationSummary,
-        coordinates,
-        dispatch,
-      );
-
-      if (resolvedCoordinates !== coordinates) {
-        complaint = { ...complaint, location: { ...location, coordinates: resolvedCoordinates } };
-      }
 
       const updateParams = generateApiParameters(
         `${config.API_BASE_URL}/v1/complaint/update-by-id/${complaintType}/${id}`,
@@ -852,23 +828,9 @@ export const createComplaint =
       let result = "";
 
       const {
-        location,
-        locationSummary,
         organization: { area: community },
       } = complaint as Complaint;
-      const { coordinates } = location;
       const selectedCommunity = areaCodes.find(({ area }) => area === community);
-
-      const resolvedCoordinates = await geocodeAddressIfNeeded(
-        selectedCommunity?.areaName,
-        locationSummary,
-        coordinates,
-        dispatch,
-      );
-
-      if (resolvedCoordinates !== coordinates) {
-        complaint = { ...complaint, location: { ...location, coordinates: resolvedCoordinates } };
-      }
 
       if (selectedCommunity) {
         const { area, zone, region } = selectedCommunity;

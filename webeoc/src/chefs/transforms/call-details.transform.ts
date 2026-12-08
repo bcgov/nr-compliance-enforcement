@@ -3,14 +3,19 @@ import { ChefsTransform } from "src/types/chefs/chefs-transform-type";
 // Separates each section of the call details with a blank line.
 const SECTION_SEPARATOR = "\n\n";
 
-// Builds the WebEOC call details from the CHEFS fields, in order: the violation type,
-// the "Previously reported" lines (when indicated), the call details, then the CHEFS confirmation id.
+// Builds the WebEOC call details from the CHEFS fields, in order: the report category, the description,
+// the "Previously reported" lines (when indicated), then the CHEFS confirmation id.
 export const callDetailsTransform: ChefsTransform = (data) => {
   const sections: string[] = [];
 
-  const violationType = data.violation_type_label?.trim();
-  if (violationType) {
-    sections.push(`Violation type: ${violationType}`);
+  const reportCategory = data.violation_type_label?.trim();
+  if (reportCategory) {
+    sections.push(`Report category: ${reportCategory}`);
+  }
+
+  const description = data.cos_call_details?.trim();
+  if (description) {
+    sections.push(`Description: ${description}`);
   }
 
   if (data.previously_reported_ind === "Yes") {
@@ -26,11 +31,6 @@ export const callDetailsTransform: ChefsTransform = (data) => {
         .filter(Boolean)
         .join("\n"),
     );
-  }
-
-  const callDetails = data.cos_call_details?.trim();
-  if (callDetails) {
-    sections.push(callDetails);
   }
 
   const confirmationId = data.chefs_confirmation_id?.trim();
