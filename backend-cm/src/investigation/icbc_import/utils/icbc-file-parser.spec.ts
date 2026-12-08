@@ -68,14 +68,27 @@ describe("parseIcbcFile", () => {
   });
 
   it.each([
-    ["the line length is wrong", `${icbcLine()} `],
-    ["the ticket number is not 2 letters and 8 digits", icbcLine({ ticketNumber: "A123456789" })],
-    ["the number of contravention is not 1 to 3", icbcLine({ contraventionNumber: "4" })],
-    ["the status is not letters", icbcLine({ statusCode: "G1Y" })],
-    ["an amount has no decimal point", icbcLine({ fineAmount: " 000034500 " })],
-    ["the payment date is not a date", icbcLine({ paymentDate: "2026-02-30" })],
-  ])("marks a record unreadable when %s", (_, line) => {
-    expect(parseIcbcFile(`${HEADER}\n${line}`).lines).toEqual([{ lineNumber: 2, record: null }]);
+    ["the line length is wrong", `${icbcLine()} `, "Row is 163 characters, expected 162 or 172"],
+    [
+      "the ticket number is not 2 letters and 8 digits",
+      icbcLine({ ticketNumber: "A123456789" }),
+      'Ticket number "A123456789"',
+    ],
+    [
+      "the number of contravention is not 1 to 3",
+      icbcLine({ contraventionNumber: "4" }),
+      'Number of contravention "4"',
+    ],
+    ["the status is not letters", icbcLine({ statusCode: "G1Y" }), 'Status "G1Y"'],
+    ["an amount has no decimal point", icbcLine({ fineAmount: " 000034500 " }), 'Fine amount " 000034500 "'],
+    ["the payment date is not a date", icbcLine({ paymentDate: "2026-02-30" }), 'Payment date "2026-02-30"'],
+    [
+      "more than one field is wrong",
+      icbcLine({ contraventionNumber: "4", statusCode: "G1Y" }),
+      'Number of contravention "4", Status "G1Y"',
+    ],
+  ])("marks a record unreadable when %s", (_, line, detail) => {
+    expect(parseIcbcFile(`${HEADER}\n${line}`).lines).toEqual([{ lineNumber: 2, record: null, detail }]);
   });
 
   it.each([

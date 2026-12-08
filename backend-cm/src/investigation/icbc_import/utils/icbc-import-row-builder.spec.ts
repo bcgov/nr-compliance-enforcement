@@ -93,9 +93,9 @@ describe("buildIcbcImportRowChanges", () => {
   });
 
   it("skips a row that could not be read", () => {
-    expect(buildIcbcImportRowChanges({ lineNumber: 5, record: null }, [ticket()])).toEqual({
+    expect(buildIcbcImportRowChanges({ lineNumber: 5, record: null, detail: 'Status "G1Y"' }, [ticket()])).toEqual({
       row: { lineNumber: 5, result: ICBC_IMPORT_RESULTS.SKIPPED },
-      warnings: [{ lineNumber: 5, message: ICBC_IMPORT_WARNINGS.ROW_UNREADABLE }],
+      warnings: [{ lineNumber: 5, message: ICBC_IMPORT_WARNINGS.ROW_UNREADABLE, detail: 'Status "G1Y"' }],
     });
   });
 
