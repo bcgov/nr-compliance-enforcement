@@ -28,6 +28,7 @@ import { CompMthdRecvCdAgcyCdXrefModule } from "../comp_mthd_recv_cd_agcy_cd_xre
 import { LinkedComplaintXrefModule } from "../linked_complaint_xref/linked_complaint_xref.module";
 import { AppUserModule } from "../app_user/app_user.module";
 import { EventPublisherModule } from "src/v1/event_publisher/event_publisher.module";
+import { BcGeoCoderModule } from "src/external_api/bc_geo_coder/bc_geo_coder.module";
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { EventPublisherModule } from "src/v1/event_publisher/event_publisher.mod
     LinkedComplaintXrefModule,
     AppUserModule,
     EventPublisherModule,
+    BcGeoCoderModule,
   ],
   controllers: [ComplaintController],
   providers: [ComplaintService],

@@ -8,6 +8,7 @@ import {
   planAttachments,
   selectNewComplaintRecipients,
   shouldEmailAttachments,
+  shouldLinkToComplaint,
 } from "./new-complaint-notification";
 import { generateNewComplaintEmailBody } from "../../email_templates/new_chefs_complaint";
 
@@ -142,9 +143,9 @@ describe("getAttachmentLimitBytes", () => {
     process.env.CHEFS_EMAIL_ATTACHMENT_LIMIT_MB = original;
   });
 
-  it("defaults to 10 MB", () => {
+  it("defaults to 25 MB", () => {
     delete process.env.CHEFS_EMAIL_ATTACHMENT_LIMIT_MB;
-    expect(getAttachmentLimitBytes()).toBe(10 * 1024 * 1024);
+    expect(getAttachmentLimitBytes()).toBe(25 * 1024 * 1024);
   });
 
   it("can be configured", () => {
@@ -154,7 +155,7 @@ describe("getAttachmentLimitBytes", () => {
 
   it("ignores invalid values", () => {
     process.env.CHEFS_EMAIL_ATTACHMENT_LIMIT_MB = "lots";
-    expect(getAttachmentLimitBytes()).toBe(10 * 1024 * 1024);
+    expect(getAttachmentLimitBytes()).toBe(25 * 1024 * 1024);
   });
 });
 
@@ -194,5 +195,14 @@ describe("shouldEmailAttachments", () => {
     expect(shouldEmailAttachments("COS")).toBe(false);
     expect(shouldEmailAttachments("EPO")).toBe(false);
     expect(shouldEmailAttachments("PARKS")).toBe(false);
+  });
+});
+
+describe("shouldLinkToComplaint", () => {
+  it("doesn't link NROS emails to NatSuite", () => {
+    expect(shouldLinkToComplaint("NROS")).toBe(false);
+    expect(shouldLinkToComplaint("COS")).toBe(true);
+    expect(shouldLinkToComplaint("EPO")).toBe(true);
+    expect(shouldLinkToComplaint("PARKS")).toBe(true);
   });
 });

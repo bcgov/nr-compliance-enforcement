@@ -7,6 +7,7 @@ export interface ChefsSubmissionResponse {
     formVersionId: string;
     confirmationId: string;
     draft: boolean;
+    createdAt: string;
     submission: {
       data: ChefsSubmissionData;
     };
@@ -55,5 +56,6 @@ export interface ChefsSubmissionData extends Complaint {
   chefs_confirmation_id?: string;
   chefs_submission_id?: string;
   violation_type_label?: string;
+  violation_type_1?: string;
   attachments?: ChefsAttachment[];
 }

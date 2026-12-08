@@ -14,7 +14,11 @@ import { SendCollaboratorEmalDto } from "../../v1/email/dto/send_collaborator_em
 import { AppUserService } from "../../v1/app_user/app_user.service";
 import { CodeTableService } from "../code-table/code-table.service";
 import { getCosCommunityWithApiKey, getCosGeoOrgUnits, getParkNameWithApiKey } from "../../external_api/shared_data";
-import { generateNewComplaintEmailBody, NewComplaintEmailAttachment } from "../../email_templates/new_chefs_complaint";
+import {
+  generateChefsHwcEmailBody,
+  generateNewComplaintEmailBody,
+  NewComplaintEmailAttachment,
+} from "../../email_templates/new_chefs_complaint";
 import { ChefsService } from "../../external_api/chefs/chefs.service";
 import { UUID } from "node:crypto";
 import {
@@ -23,11 +27,13 @@ import {
   COMPLAINT_TYPE_DESCRIPTIONS,
   formatFileSize,
   getAttachmentLimitBytes,
+  getEccRecipients,
   NewComplaintAttachment,
   planAttachments,
   NewComplaintNotification,
   selectNewComplaintRecipients,
   shouldEmailAttachments,
+  shouldLinkToComplaint,
 } from "./new-complaint-notification";
 import { FeatureFlagService } from "../../v1/feature_flag/feature_flag.service";
 import { SendInvestigationCollaboratorEmailDto } from "../../v1/email/dto/send_investigation_collaborator_email.dto";
@@ -375,7 +381,7 @@ export class EmailService {
     const emailBody = generateNewComplaintEmailBody({
       complaintId,
       complaintTypeDescription,
-      complaintUrl: buildComplaintUrl(complaintType, complaintId),
+      complaintUrl: shouldLinkToComplaint(agencyCode) ? buildComplaintUrl(complaintType, complaintId) : undefined,
       details: buildNewComplaintDetails(notification, communityName, parkName),
       attachments: attachmentList,
       supportEmail: process.env.CEDS_EMAIL,
@@ -393,6 +399,63 @@ export class EmailService {
     });
 
     this.logger.debug(`Sent new complaint notification for ${complaintId} to ${recipientList.join(", ")}`);
+    return recipientList;
+  };
+
+  // Emails a human wildlife conflict report from the online form to the ECC (ECC_EMAIL). These reports aren't
+  // added to NatSuite, so this email is the only copy: it throws if it can't be sent so the CHEFS message is retried.
+  sendChefsHwcNotification = async (submission: Record<string, any>): Promise<string[]> => {
+    const recipientList = getEccRecipients();
+    if (recipientList.length === 0) {
+      throw new Error("ECC_EMAIL is not set, unable to send human wildlife conflict report");
+    }
+
+    const confirmationId = submission.chefs_confirmation_id ?? submission.chefs_submission_id ?? "";
+
+    let parkName: string | undefined;
+    if (submission.park_guid) {
+      try {
+        parkName = await getParkNameWithApiKey(submission.park_guid);
+      } catch (error) {
+        this.logger.error(`Unable to look up park ${submission.park_guid} for CHEFS ${confirmationId}: ${error}`);
+      }
+    }
+
+    const complaintType = "HWCR";
+    const location = parkName ?? submission.cos_area_community;
+    const envFlag = ["dev", "test"].includes(process.env.ENVIRONMENT) ? "<TEST> " : "";
+    const emailSubject = `${envFlag}New ${COMPLAINT_TYPE_DESCRIPTIONS[complaintType]} report from the online form${
+      location ? ` (${location})` : ""
+    } - CHEFS ${confirmationId}`;
+
+    const { emailAttachments, attachmentList } = await this._getNewComplaintAttachments(
+      `CHEFS ${confirmationId}`,
+      submission.attachments ?? [],
+    );
+
+    const emailBody = generateChefsHwcEmailBody({
+      confirmationId,
+      details: buildNewComplaintDetails(
+        { complaintId: confirmationId, complaintType, agencyCode: "COS", submission },
+        undefined,
+        parkName,
+      ),
+      attachments: attachmentList,
+      supportEmail: process.env.CEDS_EMAIL,
+    });
+
+    await this._chesService.sendEmail({
+      senderEmailAddress: process.env.CEDS_EMAIL || "ceds@gov.bc.ca",
+      senderName: "NatSuite",
+      emailSubject,
+      emailBody,
+      recipientList,
+      ccList: [],
+      attachments: emailAttachments,
+      tag: "chefs_hwc_complaint",
+    });
+
+    this.logger.debug(`Sent human wildlife conflict report CHEFS ${confirmationId} to ${recipientList.join(", ")}`);
     return recipientList;
   };
 

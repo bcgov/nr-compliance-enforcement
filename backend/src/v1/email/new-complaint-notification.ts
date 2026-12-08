@@ -103,7 +103,7 @@ export interface NewComplaintAttachment {
   size: number;
 }
 
-const DEFAULT_ATTACHMENT_LIMIT_MB = 10;
+const DEFAULT_ATTACHMENT_LIMIT_MB = 25;
 
 export const getAttachmentLimitBytes = (): number => {
   const configured = Number(process.env.CHEFS_EMAIL_ATTACHMENT_LIMIT_MB);
@@ -145,3 +145,15 @@ export const formatFileSize = (bytes: number): string => {
 const AGENCIES_RECEIVING_ATTACHMENTS = new Set(["NROS"]);
 
 export const shouldEmailAttachments = (agencyCode: string): boolean => AGENCIES_RECEIVING_ATTACHMENTS.has(agencyCode);
+
+// NROS forward these emails to FrontCounter BC, who don't use NatSuite, so the complaint isn't linked.
+const AGENCIES_WITHOUT_COMPLAINT_LINK = new Set(["NROS"]);
+
+export const shouldLinkToComplaint = (agencyCode: string): boolean => !AGENCIES_WITHOUT_COMPLAINT_LINK.has(agencyCode);
+
+// Human wildlife conflict reports from the online form go to the ECC instead of NatSuite.
+// ECC_EMAIL can list several addresses, separated by commas.
+export const getEccRecipients = (): string[] => {
+  const addresses = (process.env.ECC_EMAIL ?? "").split(",").map((address) => address.trim());
+  return Array.from(new Set(addresses.filter(Boolean)));
+};
