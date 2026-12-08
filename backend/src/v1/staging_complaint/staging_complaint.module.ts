@@ -6,6 +6,7 @@ import { TypeOrmModule } from "@nestjs/typeorm";
 import { Complaint } from "../complaint/entities/complaint.entity";
 import { ComplaintUpdate } from "../complaint_updates/entities/complaint_updates.entity";
 import { EmailModule } from "../email/email.module";
+import { BcGeoCoderModule } from "src/external_api/bc_geo_coder/bc_geo_coder.module";
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { EmailModule } from "../email/email.module";
     TypeOrmModule.forFeature([Complaint]),
     TypeOrmModule.forFeature([ComplaintUpdate]),
     EmailModule,
+    BcGeoCoderModule,
   ],
   controllers: [StagingComplaintController],
   providers: [StagingComplaintService],
