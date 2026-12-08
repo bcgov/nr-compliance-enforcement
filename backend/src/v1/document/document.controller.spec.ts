@@ -4,6 +4,7 @@ import { DocumentService } from "./document.service";
 import { CdogsService } from "../../external_api/cdogs/cdogs.service";
 import { ComplaintService } from "../complaint/complaint.service";
 import { EventPublisherService } from "../event_publisher/event_publisher.service";
+import { BcGeoCoderService } from "../../external_api/bc_geo_coder/bc_geo_coder.service";
 import { createMapper } from "@automapper/core";
 import { AutomapperModule, getMapperToken } from "@automapper/nestjs";
 import { pojos } from "@automapper/pojos";
@@ -181,7 +182,7 @@ describe("DocumentController", () => {
         },
         CodeTableService,
         {
-          provide: EventPublisherService,
+          provide: BcGeoCoderService,
           useValue: {},
         },
         CodeTableService,

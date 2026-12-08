@@ -94,8 +94,21 @@ import { ParkDto } from "../shared_data/dto/park.dto";
 import { ComplaintReferral } from "../complaint_referral/entities/complaint_referral.entity";
 import { EventPublisherService } from "../event_publisher/event_publisher.service";
 import { Species } from "src/types/models/code-tables/species";
+import { BcGeoCoderService } from "src/external_api/bc_geo_coder/bc_geo_coder.service";
 
 const WorldBounds: Array<number> = [-180, -90, 180, 90];
+
+// Helper function to represent "no coordinates entered".
+// Treats null, undefined, empty array, and [0, 0] as empty.
+const areCoordinatesEmpty = (coordinates: number[] | null | undefined): boolean => {
+  if (!coordinates || coordinates.length === 0) {
+    return true;
+  }
+
+  const [first, second] = coordinates;
+  return first === 0 && second === 0;
+};
+
 type complaintAlias = HwcrComplaint | AllegationComplaint | GirComplaint;
 @Injectable({ scope: Scope.REQUEST })
 export class ComplaintService {
@@ -115,6 +128,7 @@ export class ComplaintService {
     private readonly _linkedComplaintsXrefService: LinkedComplaintXrefService,
     private readonly dataSource: DataSource,
     private readonly eventPublisherService: EventPublisherService,
+    private readonly _bcGeoCoderService: BcGeoCoderService,
     @InjectRepository(Complaint)
     private readonly complaintsRepository: Repository<Complaint>,
     @InjectRepository(HwcrComplaint)
@@ -1709,17 +1723,14 @@ export class ComplaintService {
 
       // Set issueType based on the complaint type
       if (item.type === "HWCR") {
-        item.issueType = wildlifeComplaints.find(
-          (c) => c.complaint_identifier.complaint_identifier === item.id,
-        )?.hwcr_complaint_nature_code.hwcr_complaint_nature_code;
+        item.issueType = wildlifeComplaints.find((c) => c.complaint_identifier.complaint_identifier === item.id)
+          ?.hwcr_complaint_nature_code.hwcr_complaint_nature_code;
       } else if (item.type === "ERS") {
-        item.issueType = allegationComplaints.find(
-          (c) => c.complaint_identifier.complaint_identifier === item.id,
-        )?.violation_code.violation_code;
+        item.issueType = allegationComplaints.find((c) => c.complaint_identifier.complaint_identifier === item.id)
+          ?.violation_code.violation_code;
       } else if (item.type === "GIR") {
-        item.issueType = generalIncidentComplaints.find(
-          (c) => c.complaint_identifier.complaint_identifier === item.id,
-        )?.gir_type_code.gir_type_code;
+        item.issueType = generalIncidentComplaints.find((c) => c.complaint_identifier.complaint_identifier === item.id)
+          ?.gir_type_code.gir_type_code;
       }
     }
   };
@@ -2095,6 +2106,35 @@ export class ComplaintService {
     }
   };
 
+  // Populates the complaint's coordinates from the BC Geocoder when none were entered.  Coordinates that were entered
+  // are never changed, and if geocoding doesn't return a confident match the complaint is saved without coordinates.
+  private readonly _populateMissingCoordinates = async (model: ComplaintDtoAlias, token?: string): Promise<void> => {
+    if (!areCoordinatesEmpty(model.location?.coordinates)) {
+      return;
+    }
+
+    const areaCode = model.organization?.area;
+    let communityName: string | undefined;
+    if (areaCode && token) {
+      try {
+        const cosGeoOrgUnits = await getCosGeoOrgUnits(token);
+        communityName = cosGeoOrgUnits.find((unit: any) => unit.areaCode === areaCode)?.areaName;
+      } catch (error) {
+        this.logger.error(`Unable to look up community ${areaCode} for geocoding: ${error}`);
+      }
+    }
+
+    if (model.locationSummary) {
+      const coordinates = await this._bcGeoCoderService.findConfidentCoordinates(
+        communityName ?? "",
+        model.locationSummary,
+      );
+      if (coordinates) {
+        model.location = { type: "Point", coordinates };
+      }
+    }
+  };
+
   updateComplaintById = async (
     id: string,
     complaintType: string,
@@ -2111,6 +2151,8 @@ export class ComplaintService {
 
       return false;
     };
+
+    await this._populateMissingCoordinates(model, token);
 
     const queryRunner = this.dataSource.createQueryRunner();
     await queryRunner.connect();
@@ -2325,6 +2367,8 @@ export class ComplaintService {
 
     const idir = webeocInd ? "webeoc" : getIdirFromRequest(this.request);
 
+    await this._populateMissingCoordinates(model, token);
+
     const queryRunner = this.dataSource.createQueryRunner();
     let complaintId = "";
 
@@ -2457,8 +2501,7 @@ export class ComplaintService {
       await queryRunner.commitTransaction();
 
       return (await this.findById(complaintId, complaintType, undefined, token)) as
-        | WildlifeComplaintDto
-        | AllegationComplaintDto;
+        WildlifeComplaintDto | AllegationComplaintDto;
     } catch (error) {
       await queryRunner.rollbackTransaction();
       this.logger.error(
