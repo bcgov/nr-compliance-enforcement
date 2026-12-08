@@ -172,7 +172,8 @@
     "path-to-regexp": "^8.4.0",
     "picomatch": "^4.0.4",
     "@nestjs/graphql": {
-      "@graphql-tools/utils": "12.0.4"
+      "@graphql-tools/utils": "12.0.4",
+      "ws@^8.0.0": "8.23.1"
     },
     "nestjs-prisma": {
       "@angular-devkit/core": "19.2.27",
@@ -180,5 +181,5 @@
       "@schematics/angular": "19.2.27"
     }
   },
-  "version": "3.0.57"
+  "version": "3.0.58"
 }
