@@ -64,6 +64,7 @@ import { sanction_type_code as _sanction_type_code } from "./sanction_type_code"
 import { ticket_type_code as _ticket_type_code } from "./ticket_type_code";
 import { warning as _warning } from "./warning";
 import { warning_h as _warning_h } from "./warning_h";
+import { ticket_payment as _ticket_payment } from "./ticket_payment";
 
 export namespace PrismaModel {
   export class activity_note extends _activity_note {}
@@ -132,6 +133,7 @@ export namespace PrismaModel {
   export class ticket_type_code extends _ticket_type_code {}
   export class warning extends _warning {}
   export class warning_h extends _warning_h {}
+  export class ticket_payment extends _ticket_payment {}
 
   export const extraModels = [
     activity_note,
@@ -200,5 +202,6 @@ export namespace PrismaModel {
     ticket_type_code,
     warning,
     warning_h,
+    ticket_payment,
   ];
 }

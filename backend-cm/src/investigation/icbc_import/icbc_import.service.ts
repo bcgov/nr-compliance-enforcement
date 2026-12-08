@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { toDate } from "src/common/custom_scalars";
 import { UserService } from "src/common/user.service";
 import { IcbcImport, IcbcImportInput } from "src/investigation/icbc_import/dto/icbc_import";
-import { ICBC_IMPORT_RESULTS, ICBC_AGENCY_CODE } from "src/investigation/icbc_import/icbc_import.constants";
+import { ICBC_IMPORT_RESULTS, ICBC_SUPPORTED_AGENCIES } from "src/investigation/icbc_import/icbc_import.constants";
 import { parseIcbcFile } from "src/investigation/icbc_import/utils/icbc-file-parser";
 import {
   buildIcbcImportRowChanges,
@@ -74,7 +74,9 @@ export class IcbcImportService {
         updateCount: countRows(ICBC_IMPORT_RESULTS.UPDATE),
         unchangedCount: countRows(ICBC_IMPORT_RESULTS.UNCHANGED),
         notFoundCount: countRows(ICBC_IMPORT_RESULTS.NOT_FOUND),
-        otherAgencyCount: lines.filter((line) => line.record && line.record.agencyCode !== ICBC_AGENCY_CODE).length,
+        otherAgencyCount: lines.filter(
+          (line) => line.record && !ICBC_SUPPORTED_AGENCIES.includes(line.record.agencyCode),
+        ).length,
         isAlreadyImported: !!importedFile,
         lastReportDate: lastImport?.report_date,
         warnings: rowChanges.flatMap((rowChange) => rowChange.warnings),
@@ -131,6 +133,18 @@ export class IcbcImportService {
           create_user_id: this.user.getIdirUsername(),
           create_utc_timestamp: new Date(),
         },
+      });
+
+      await db.ticket_payment.createMany({
+        data: ticketUpdates.map((ticketUpdate) => ({
+          ticket_guid: ticketUpdate.ticketGuid,
+          icbc_import_guid: createdImport.icbc_import_guid,
+          ticket_outcome_code: ticketUpdate.ticketOutcomeCode,
+          paid_amount: ticketUpdate.paidAmount,
+          paid_date: ticketUpdate.paidDate,
+          create_user_id: this.user.getIdirUsername(),
+          create_utc_timestamp: new Date(),
+        })),
       });
 
       return await this.mapper.map(createdImport, "icbc_import", "IcbcImport");

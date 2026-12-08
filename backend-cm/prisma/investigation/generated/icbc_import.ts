@@ -1,3 +1,4 @@
+import { ticket_payment } from "./ticket_payment";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class icbc_import {
@@ -42,4 +43,7 @@ export class icbc_import {
 
   @ApiPropertyOptional({ type: Date })
   update_utc_timestamp?: Date;
+
+  @ApiProperty({ isArray: true, type: () => ticket_payment })
+  ticket_payment: ticket_payment[];
 }

@@ -260,20 +260,21 @@ model flyway_schema_history {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model icbc_import {
-  icbc_import_guid     String    @id(map: "icbc_import_pk") @default(dbgenerated("public.uuid_generate_v4()")) @db.Uuid
-  filename        String    @db.VarChar(256)
-  file_hash            String    @db.VarChar(64)
-  report_date          DateTime  @db.Date
+  icbc_import_guid     String           @id(map: "icbc_import_pk") @default(dbgenerated("public.uuid_generate_v4()")) @db.Uuid
+  filename             String           @db.VarChar(256)
+  file_hash            String           @db.VarChar(64)
+  report_date          DateTime         @db.Date
   row_count            Int
   update_count         Int
   unchanged_count      Int
   not_found_count      Int
   other_agency_count   Int
   warnings_json        Json
-  create_user_id       String    @db.VarChar(32)
-  create_utc_timestamp DateTime  @default(now()) @db.Timestamp(6)
-  update_user_id       String?   @db.VarChar(32)
-  update_utc_timestamp DateTime? @db.Timestamp(6)
+  create_user_id       String           @db.VarChar(32)
+  create_utc_timestamp DateTime         @default(now()) @db.Timestamp(6)
+  update_user_id       String?          @db.VarChar(32)
+  update_utc_timestamp DateTime?        @db.Timestamp(6)
+  ticket_payment       ticket_payment[]
 
   @@schema("investigation")
 }
@@ -879,6 +880,7 @@ model ticket {
   enforcement_action                                                  enforcement_action  @relation(fields: [enforcement_action_guid], references: [enforcement_action_guid], onDelete: NoAction, onUpdate: NoAction)
   ticket_outcome_code_ticket_ticket_outcome_codeToticket_outcome_code ticket_outcome_code @relation("ticket_ticket_outcome_codeToticket_outcome_code", fields: [ticket_outcome_code], references: [ticket_outcome_code], onDelete: NoAction, onUpdate: NoAction)
   ticket_type_code_ticket_ticket_type_codeToticket_type_code          ticket_type_code?   @relation("ticket_ticket_type_codeToticket_type_code", fields: [ticket_type_code], references: [ticket_type_code], onDelete: NoAction, onUpdate: NoAction)
+  ticket_payment                                                      ticket_payment[]
 
   @@schema("investigation")
 }
@@ -897,16 +899,17 @@ model ticket_h {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model ticket_outcome_code {
-  ticket_outcome_code                                    String    @id @db.VarChar(16)
-  short_description                                      String    @db.VarChar(64)
-  long_description                                       String?   @db.VarChar(256)
-  display_order                                          Int?
-  active_ind                                             Boolean   @default(true)
-  create_user_id                                         String    @db.VarChar(32)
-  create_utc_timestamp                                   DateTime  @default(now()) @db.Timestamp(6)
-  update_user_id                                         String?   @db.VarChar(32)
-  update_utc_timestamp                                   DateTime? @db.Timestamp(6)
-  ticket_ticket_ticket_outcome_codeToticket_outcome_code ticket[]  @relation("ticket_ticket_outcome_codeToticket_outcome_code")
+  ticket_outcome_code                                                    String           @id @db.VarChar(16)
+  short_description                                                      String           @db.VarChar(64)
+  long_description                                                       String?          @db.VarChar(256)
+  display_order                                                          Int?
+  active_ind                                                             Boolean          @default(true)
+  create_user_id                                                         String           @db.VarChar(32)
+  create_utc_timestamp                                                   DateTime         @default(now()) @db.Timestamp(6)
+  update_user_id                                                         String?          @db.VarChar(32)
+  update_utc_timestamp                                                   DateTime?        @db.Timestamp(6)
+  ticket_ticket_ticket_outcome_codeToticket_outcome_code                 ticket[]         @relation("ticket_ticket_outcome_codeToticket_outcome_code")
+  ticket_payment_ticket_payment_ticket_outcome_codeToticket_outcome_code ticket_payment[] @relation("ticket_payment_ticket_outcome_codeToticket_outcome_code")
 
   @@schema("investigation")
 }
@@ -1215,6 +1218,25 @@ model warning_h {
   operation_user_id             String   @default(dbgenerated("CURRENT_USER")) @db.VarChar(32)
   operation_executed_at         DateTime @default(now()) @db.Timestamp(6)
   data_after_executed_operation Json?
+
+  @@schema("investigation")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model ticket_payment {
+  ticket_payment_guid                                                         String              @id(map: "ticket_payment_pk") @default(dbgenerated("public.uuid_generate_v4()")) @db.Uuid
+  ticket_guid                                                                 String              @db.Uuid
+  icbc_import_guid                                                            String              @db.Uuid
+  ticket_outcome_code                                                         String              @db.VarChar(16)
+  paid_amount                                                                 Decimal?            @db.Decimal(10, 2)
+  paid_date                                                                   DateTime?           @db.Date
+  create_user_id                                                              String              @db.VarChar(32)
+  create_utc_timestamp                                                        DateTime            @default(now()) @db.Timestamp(6)
+  update_user_id                                                              String?             @db.VarChar(32)
+  update_utc_timestamp                                                        DateTime?           @db.Timestamp(6)
+  icbc_import                                                                 icbc_import         @relation(fields: [icbc_import_guid], references: [icbc_import_guid], onDelete: NoAction, onUpdate: NoAction, map: "ticket_payment_icbc_import_fk")
+  ticket                                                                      ticket              @relation(fields: [ticket_guid], references: [ticket_guid], onDelete: NoAction, onUpdate: NoAction, map: "ticket_payment_ticket_fk")
+  ticket_outcome_code_ticket_payment_ticket_outcome_codeToticket_outcome_code ticket_outcome_code @relation("ticket_payment_ticket_outcome_codeToticket_outcome_code", fields: [ticket_outcome_code], references: [ticket_outcome_code], onDelete: NoAction, onUpdate: NoAction, map: "ticket_payment_ticket_outcome_code_fk")
 
   @@schema("investigation")
 }

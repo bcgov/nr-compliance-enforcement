@@ -16,6 +16,7 @@ export interface IcbcRecord {
 export interface IcbcLine {
   lineNumber: number;
   record: IcbcRecord | null;
+  detail?: string;
 }
 
 export interface ParsedIcbcFile {
@@ -34,9 +35,12 @@ const isDate = (value: string): boolean => {
   return !Number.isNaN(date.getTime()) && toDateString(date) === value;
 };
 
-const parseRecord = (line: string): IcbcRecord | null => {
+const parseRecord = (line: string): Omit<IcbcLine, "lineNumber"> => {
   if (line.length !== RECORD_LENGTH && line.length !== RECORD_WITH_PAYMENT_DATE_LENGTH) {
-    return null;
+    return {
+      record: null,
+      detail: `Row is ${line.length} characters, expected ${RECORD_LENGTH} or ${RECORD_WITH_PAYMENT_DATE_LENGTH}`,
+    };
   }
 
   const ticketNumber = line.slice(0, 10);
@@ -46,25 +50,32 @@ const parseRecord = (line: string): IcbcRecord | null => {
   const outstandingAmount = line.slice(122, 133);
   const paymentDate = line.length === RECORD_WITH_PAYMENT_DATE_LENGTH ? line.slice(162, 172) : null;
 
-  if (
-    !TICKET_NUMBER_FORMAT.test(ticketNumber) ||
-    !CONTRAVENTION_NUMBER_FORMAT.test(contraventionNumber) ||
-    !STATUS_CODE_FORMAT.test(statusCode) ||
-    !AMOUNT_FORMAT.test(fineAmount) ||
-    !AMOUNT_FORMAT.test(outstandingAmount) ||
-    (paymentDate !== null && !isDate(paymentDate))
-  ) {
-    return null;
+  const invalidFields = [
+    { label: "Ticket number", value: ticketNumber, isValid: TICKET_NUMBER_FORMAT.test(ticketNumber) },
+    {
+      label: "Number of contravention",
+      value: contraventionNumber,
+      isValid: CONTRAVENTION_NUMBER_FORMAT.test(contraventionNumber),
+    },
+    { label: "Status", value: statusCode, isValid: STATUS_CODE_FORMAT.test(statusCode) },
+    { label: "Fine amount", value: fineAmount, isValid: AMOUNT_FORMAT.test(fineAmount) },
+    { label: "Outstanding amount", value: outstandingAmount, isValid: AMOUNT_FORMAT.test(outstandingAmount) },
+    { label: "Payment date", value: paymentDate, isValid: paymentDate === null || isDate(paymentDate) },
+  ].filter((field) => !field.isValid);
+  if (invalidFields.length > 0) {
+    return { record: null, detail: invalidFields.map(({ label, value }) => `${label} "${value}"`).join(", ") };
   }
 
   return {
-    ticketNumber,
-    contraventionNumber: Number(contraventionNumber),
-    agencyCode: line.slice(105, 108),
-    statusCode: statusCode.trimEnd(),
-    fineAmount: Number(fineAmount),
-    outstandingAmount: Number(outstandingAmount),
-    paymentDate,
+    record: {
+      ticketNumber,
+      contraventionNumber: Number(contraventionNumber),
+      agencyCode: line.slice(105, 108),
+      statusCode: statusCode.trimEnd(),
+      fineAmount: Number(fineAmount),
+      outstandingAmount: Number(outstandingAmount),
+      paymentDate,
+    },
   };
 };
 
@@ -81,6 +92,6 @@ export const parseIcbcFile = (fileContent: string): ParsedIcbcFile => {
 
   return {
     reportDate,
-    lines: fileLines.slice(1).map((line, index) => ({ lineNumber: index + 2, record: parseRecord(line) })),
+    lines: fileLines.slice(1).map((line, index) => ({ lineNumber: index + 2, ...parseRecord(line) })),
   };
 };

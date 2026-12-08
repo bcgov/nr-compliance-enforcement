@@ -4,7 +4,7 @@ import { IcbcImportRow, IcbcImportWarning } from "../dto/icbc_import";
 import {
   ICBC_IMPORT_RESULTS,
   ICBC_IMPORT_WARNINGS,
-  ICBC_AGENCY_CODE,
+  ICBC_SUPPORTED_AGENCIES,
   ICBC_STATUS_TO_TICKET_MAPPING,
 } from "../icbc_import.constants";
 import { IcbcLine, IcbcRecord } from "./icbc-file-parser";
@@ -41,13 +41,13 @@ const compareIcbcPayment = (record: IcbcRecord, ticket: Ticket) => {
 };
 
 export const buildIcbcImportRowChanges = (
-  { lineNumber, record }: IcbcLine,
+  { lineNumber, record, detail }: IcbcLine,
   tickets: Ticket[],
 ): IcbcImportRowChanges => {
   if (!record) {
     return {
       row: { lineNumber, result: ICBC_IMPORT_RESULTS.SKIPPED },
-      warnings: [{ lineNumber, message: ICBC_IMPORT_WARNINGS.ROW_UNREADABLE }],
+      warnings: [{ lineNumber, message: ICBC_IMPORT_WARNINGS.ROW_UNREADABLE, detail }],
     };
   }
 
@@ -72,7 +72,7 @@ export const buildIcbcImportRowChanges = (
     result,
   });
 
-  if (record.agencyCode !== ICBC_AGENCY_CODE) {
+  if (!ICBC_SUPPORTED_AGENCIES.includes(record.agencyCode)) {
     return { row: row(ICBC_IMPORT_RESULTS.SKIPPED), warnings: [] };
   }
 

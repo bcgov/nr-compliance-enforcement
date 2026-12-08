@@ -1,6 +1,6 @@
 export const ICBC_FILE_INVALID_MESSAGE = "This is not an ICBC ticket file";
 
-export const ICBC_AGENCY_CODE = "MOE";
+export const ICBC_SUPPORTED_AGENCIES = ["MOE"];
 
 export const ICBC_STATUS_TO_TICKET_MAPPING: Record<string, string> = {
   GPY: "GBPA",
