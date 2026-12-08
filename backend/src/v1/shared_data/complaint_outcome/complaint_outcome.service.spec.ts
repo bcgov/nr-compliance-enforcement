@@ -62,6 +62,7 @@ import { ComplaintReferral } from "../../complaint_referral/entities/complaint_r
 import { EmailReference } from "../../email_reference/entities/email_reference.entity";
 import { ComplaintReferralEmailLogService } from "../../complaint_referral_email_log/complaint_referral_email_log.service";
 import { ComplaintReferralEmailLog } from "../../complaint_referral_email_log/entities/complaint_referral_email_log.entity";
+import { BcGeoCoderService } from "../../../external_api/bc_geo_coder/bc_geo_coder.service";
 
 describe("Testing: Complaint Outcome Service", () => {
   let service: ComplaintOutcomeService;
@@ -171,6 +172,10 @@ describe("Testing: Complaint Outcome Service", () => {
         ComplaintService,
         {
           provide: EventPublisherService,
+          useValue: {},
+        },
+        {
+          provide: BcGeoCoderService,
           useValue: {},
         },
         CodeTableService,

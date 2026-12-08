@@ -74,6 +74,10 @@ import { ComplaintReferral } from "../complaint_referral/entities/complaint_refe
 import { EmailReference } from "../email_reference/entities/email_reference.entity";
 import { ComplaintReferralEmailLogService } from "../complaint_referral_email_log/complaint_referral_email_log.service";
 import { ComplaintReferralEmailLog } from "../complaint_referral_email_log/entities/complaint_referral_email_log.entity";
+import { BcGeoCoderService } from "../../external_api/bc_geo_coder/bc_geo_coder.service";
+import { ComplaintDtoAlias } from "../../types/models/complaints/dtos/complaint-dto-alias";
+
+const mockBcGeoCoderService = { findConfidentCoordinates: jest.fn() };
 
 describe("Testing: Complaint Service", () => {
   let service: ComplaintService;
@@ -217,6 +221,10 @@ describe("Testing: Complaint Service", () => {
           provide: getRepositoryToken(ComplaintReferralEmailLog),
           useValue: MockComplaintReferralEmailLogRepository,
         },
+        {
+          provide: BcGeoCoderService,
+          useValue: mockBcGeoCoderService,
+        },
       ],
     }).compile();
 
@@ -227,6 +235,53 @@ describe("Testing: Complaint Service", () => {
     expect(service).toBeDefined();
 
     const unused = null;
+  });
+
+  describe("_populateMissingCoordinates", () => {
+    const geocodedCoordinates = [-116.9631, 51.3001];
+
+    // BLBRY is Blaeberry in the mocked COS geo org units
+    const complaintModel = (coordinates: number[]) =>
+      ({
+        location: { type: "Point", coordinates },
+        locationSummary: "1234 Golden Donald Upper Rd",
+        organization: { area: "BLBRY" },
+      }) as ComplaintDtoAlias;
+
+    beforeEach(() => {
+      mockBcGeoCoderService.findConfidentCoordinates.mockReset().mockResolvedValue(null);
+    });
+
+    it("leaves entered coordinates untouched and does not call the geocoder", async () => {
+      const model = complaintModel([-117.1, 51.2]);
+
+      await service["_populateMissingCoordinates"](model, "test-token");
+
+      expect(mockBcGeoCoderService.findConfidentCoordinates).not.toHaveBeenCalled();
+      expect(model.location.coordinates).toEqual([-117.1, 51.2]);
+    });
+
+    it("geocodes the address and community name when no coordinates were entered", async () => {
+      mockBcGeoCoderService.findConfidentCoordinates.mockResolvedValue(geocodedCoordinates);
+      const model = complaintModel([0, 0]);
+
+      await service["_populateMissingCoordinates"](model, "test-token");
+
+      expect(mockBcGeoCoderService.findConfidentCoordinates).toHaveBeenCalledWith(
+        "Blaeberry",
+        "1234 Golden Donald Upper Rd",
+      );
+      expect(model.location).toEqual({ type: "Point", coordinates: geocodedCoordinates });
+    });
+
+    it("leaves the coordinates empty when there is no confident match", async () => {
+      const model = complaintModel([]);
+
+      await service["_populateMissingCoordinates"](model, "test-token");
+
+      expect(mockBcGeoCoderService.findConfidentCoordinates).toHaveBeenCalled();
+      expect(model.location.coordinates).toEqual([]);
+    });
   });
 
   it("should return list of complaints by type: HWCR", async () => {
@@ -492,6 +547,10 @@ describe("Testing: Complaint Service", () => {
         {
           provide: getRepositoryToken(ComplaintReferralEmailLog),
           useValue: MockComplaintReferralEmailLogRepository,
+        },
+        {
+          provide: BcGeoCoderService,
+          useValue: mockBcGeoCoderService,
         },
       ],
     }).compile();

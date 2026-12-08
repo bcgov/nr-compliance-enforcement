@@ -14,6 +14,7 @@ import { Complaint } from "../complaint/entities/complaint.entity";
 import { ComplaintUpdate } from "../complaint_updates/entities/complaint_updates.entity";
 import { format } from "date-fns-tz";
 import { EmailService } from "../email/email.service";
+import { BcGeoCoderService } from "src/external_api/bc_geo_coder/bc_geo_coder.service";
 
 @Injectable()
 export class StagingComplaintService {
@@ -32,6 +33,7 @@ export class StagingComplaintService {
     private complaintUpdateRepository: Repository<ComplaintUpdate>,
 
     private readonly emailService: EmailService,
+    private readonly bcGeoCoderService: BcGeoCoderService,
   ) {}
 
   // Creates a new Complaint record in the staging table based on data retrieved from WebEOC.  The new complaint is created based off of the data in the staging table
@@ -74,6 +76,10 @@ export class StagingComplaintService {
       return;
     }
 
+    // Populate missing coordinates before the edit comparison, so an unchanged resend matches the previously staged
+    // complaint and an edit never clears coordinates that were populated earlier
+    await this._populateMissingCoordinates(stagingComplaint, existingComplaintJson);
+
     // The complaint doesn't exist in staging, so create it
     if (!existingComplaintJson) {
       return await this._createNewComplaintInStaging(stagingComplaint, StagingActivityCodeEnum.INSERT);
@@ -108,6 +114,40 @@ export class StagingComplaintService {
     const [{ nextval }] = await this.repository.manager.query("SELECT nextval('complaint.chefs_complaint_sequence')");
     const prefix = format(new Date(), "yy");
     return `${prefix}-${nextval}`;
+  }
+
+  // WebEOC and CHEFS complaints may arrive with an address but no coordinates.  When that happens and the address and
+  // community match the previously staged complaint, reuse its coordinates.  Otherwise try to populate the coordinates
+  // from the BC Geocoder.  Coordinates that were provided are never changed, and if geocoding doesn't return a
+  // confident match the complaint is staged without coordinates.
+  private async _populateMissingCoordinates(
+    stagingComplaint: WebEOCComplaint,
+    existingComplaintJson?: WebEOCComplaint,
+  ): Promise<void> {
+    if (stagingComplaint.address_coordinates_lat?.trim() && stagingComplaint.address_coordinates_long?.trim()) {
+      return;
+    }
+
+    const isSameLocation =
+      existingComplaintJson?.address === stagingComplaint.address &&
+      existingComplaintJson?.cos_area_community === stagingComplaint.cos_area_community;
+
+    if (isSameLocation) {
+      stagingComplaint.address_coordinates_lat = existingComplaintJson.address_coordinates_lat;
+      stagingComplaint.address_coordinates_long = existingComplaintJson.address_coordinates_long;
+      return;
+    }
+
+    const coordinates = await this.bcGeoCoderService.findConfidentCoordinates(
+      stagingComplaint.cos_area_community,
+      stagingComplaint.address,
+    );
+
+    if (coordinates) {
+      const [longitude, latitude] = coordinates;
+      stagingComplaint.address_coordinates_lat = String(latitude);
+      stagingComplaint.address_coordinates_long = String(longitude);
+    }
   }
 
   // create a new staged record, using a staging activity code
