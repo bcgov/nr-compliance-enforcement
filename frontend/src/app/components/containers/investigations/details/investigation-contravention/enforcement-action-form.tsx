@@ -6,9 +6,12 @@ import {
   Contravention,
   CreateEnforcementActionInput,
   EnforcementAction,
+  Investigation,
   InvestigationParty,
   UpdateEnforcementActionInput,
 } from "@/generated/graphql";
+import { useGraphQLQuery } from "@/app/graphql/hooks";
+import { GET_INVESTIGATION } from "@/app/components/containers/investigations/details/investigation-details";
 import { FormField } from "@/app/components/common/form-field";
 import { CompSelect } from "@/app/components/common/comp-select";
 import { CompInput } from "@/app/components/common/comp-input";
@@ -39,7 +42,12 @@ import {
   EnforcementActionAttachmentSectionHandle,
 } from "./enforcement-action-attachment-section";
 import { getPartyMissingFields, isPartyProfileComplete } from "@/app/common/party-name";
-import { isPartyDuplicatedIdentifier } from "@/app/components/containers/parties/form/party-form-errors";
+import {
+  getFieldErrorMessage,
+  getGraphQLErrorMessage,
+  isPartyDuplicatedIdentifier,
+  setFieldError,
+} from "@/app/components/containers/parties/form/party-form-errors";
 import { PARTY_DUPLICATE_MESSAGE } from "@/app/components/containers/parties/form/party-unique-fields";
 import { joinWithAnd } from "@/app/common/methods";
 import Option from "@apptypes/app/option";
@@ -52,6 +60,7 @@ import {
   CODE_RESTORATIVE_JUSTICE,
   CODE_COURT_PROSECUTION,
   CODE_ADMINISTRATIVE_PENALTY,
+  CODE_PROVINCIAL_TICKET,
   COMMENT_DECISION_CODES,
   NOC_ATTACHMENT_DESCRIPTION,
 } from "./enforcement-action-constants";
@@ -71,6 +80,17 @@ const YES_NO_OPTIONS = [
   { value: "true", label: "Yes" },
   { value: "false", label: "No" },
 ];
+
+const CONTRAVENTION_NUMBER_OPTIONS = [
+  { value: "1", label: "1" },
+  { value: "2", label: "2" },
+  { value: "3", label: "3" },
+];
+
+const TICKET_DUPLICATE_MESSAGE =
+  "This ticket number and number of contravention already exist on another violation ticket";
+const TICKET_NUMBER_FORMAT_MESSAGE = "Ticket number must be 2 letters followed by 8 digits";
+const TICKET_CONTRAVENTION_NUMBER_MESSAGE = "Number of contravention must be 1, 2 or 3";
 
 const boolToOption = (value: boolean | null | undefined): string => {
   if (value == null) return "";
@@ -137,6 +157,7 @@ const ENFORCEMENT_ACTION_FIELDS = `
     fineAmount
     paidAmount
     ticketNumber
+    contraventionNumber
     ticketTypeCode
     appealHearingDate
     paidDate
@@ -312,6 +333,7 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
       paidAmount: enforcementAction?.ticket?.paidAmount?.toString() ?? "",
       paidDate: parseUTCDateToLocal(enforcementAction?.ticket?.paidDate),
       ticketNumber: enforcementAction?.ticket?.ticketNumber ?? "",
+      contraventionNumber: enforcementAction?.ticket?.contraventionNumber?.toString() ?? "1",
       ticketOutcomeCode: enforcementAction?.ticket?.ticketOutcomeCode ?? "INPR",
       noticeOfCancellationNumber: enforcementAction?.ticket?.noticeOfCancellationNumber ?? "",
       // Warning
@@ -342,6 +364,34 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
     },
     onSubmit: async () => {},
   });
+
+  const ticketNumberValidator = z
+    .string()
+    .min(1, "Ticket number is required")
+    .max(32, "Ticket number must be 32 characters or fewer")
+    .refine(
+      (val) =>
+        form.getFieldValue("ticketTypeCode") !== CODE_PROVINCIAL_TICKET ||
+        /^[A-Z]{2}\d{8}$/.test(val.trim().toUpperCase()),
+      { message: TICKET_NUMBER_FORMAT_MESSAGE },
+    );
+
+  const { data: investigationData } = useGraphQLQuery<{ getInvestigation: Investigation }>(GET_INVESTIGATION, {
+    queryKey: ["getInvestigation", investigationGuid],
+    variables: { investigationGuid },
+    enabled: !!investigationGuid,
+  });
+
+  const getNextContraventionNumber = (ticketNumber: string): string => {
+    const usedNumbers = new Set(
+      (investigationData?.getInvestigation?.contraventions ?? [])
+        .flatMap((investigationContravention) => investigationContravention?.investigationParty ?? [])
+        .flatMap((investigationParty) => investigationParty?.enforcementActions ?? [])
+        .filter((action) => action?.ticket?.ticketNumber === ticketNumber.trim().toUpperCase())
+        .map((action) => `${action?.ticket?.contraventionNumber}`),
+    );
+    return CONTRAVENTION_NUMBER_OPTIONS.find((option) => !usedNumbers.has(option.value))?.value ?? "1";
+  };
 
   const validateForm = async (): Promise<boolean> => {
     const results = await form.validateAllFields("submit");
@@ -388,7 +438,8 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
       fineAmount: Number.parseFloat(value.fineAmount),
       paidAmount: Number.parseFloat(value.paidAmount),
       paidDate: value.paidDate ? new Date(value.paidDate).toISOString() : null,
-      ticketNumber: value.ticketNumber,
+      ticketNumber: value.ticketNumber.trim().toUpperCase(),
+      contraventionNumber: Number.parseInt(value.contraventionNumber, 10),
       ticketTypeCode: value.ticketTypeCode || null,
       appealHearingDate: value.appealHearingDate ? new Date(value.appealHearingDate).toISOString() : null,
       ...(showNoticeOfCancellation && { noticeOfCancellationNumber: value.noticeOfCancellationNumber }),
@@ -561,8 +612,15 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
         onDirtyChange?.(0, false);
         onClose();
       } catch (error) {
+        const message = getGraphQLErrorMessage(error);
         if (isPartyDuplicatedIdentifier(error)) {
           ToggleError(PARTY_DUPLICATE_MESSAGE);
+        } else if (message === TICKET_DUPLICATE_MESSAGE || message === TICKET_CONTRAVENTION_NUMBER_MESSAGE) {
+          setFieldError(form, "contraventionNumber", message);
+          ToggleError(message);
+        } else if (message === TICKET_NUMBER_FORMAT_MESSAGE) {
+          setFieldError(form, "ticketNumber", message);
+          ToggleError(message);
         } else {
           ToggleError(isEdit ? "Failed to update decision" : "Failed to save decision");
         }
@@ -662,7 +720,7 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
             isClearable={isClearable}
             showInactive={false}
             enableValidation
-            errorMessage={field.state.meta.errors?.[0]?.message ?? ""}
+            errorMessage={getFieldErrorMessage(field)}
           />
         )}
       />
@@ -881,11 +939,45 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
             <>
               <div className="row mb-3">
                 <div className="col-6">
-                  {renderTextField("ticketNumber", "Ticket number", "Enter ticket number", {
+                  <FormField
+                    form={form}
+                    name="ticketNumber"
+                    label="Ticket number"
+                    required
+                    validators={{
+                      onChange: ticketNumberValidator,
+                      onSubmit: ticketNumberValidator,
+                    }}
+                    render={(field) => (
+                      <CompInput
+                        id="enforcement-action-ticketNumber"
+                        divid="enforcement-action-ticketNumber-value"
+                        type="input"
+                        inputClass="comp-form-control"
+                        error={getFieldErrorMessage(field)}
+                        onChange={(evt: any) => {
+                          field.handleChange(evt.target.value);
+                          if (!isEdit) {
+                            form.setFieldValue("contraventionNumber", getNextContraventionNumber(evt.target.value));
+                          }
+                        }}
+                        value={field.state.value}
+                        placeholder="Enter ticket number"
+                        maxLength={32}
+                      />
+                    )}
+                  />
+                </div>
+                <div className="col-6">
+                  {renderSelectField("contraventionNumber", "Number of contravention", CONTRAVENTION_NUMBER_OPTIONS, {
+                    id: "enforcement-action-ticket-contravention-number",
                     required: true,
-                    maxLength: 32,
+                    placeholder: "Select number of contravention",
+                    isClearable: false,
                   })}
                 </div>
+              </div>
+              <div className="row mb-3">
                 <div className="col-6">
                   <FormField
                     form={form}
@@ -915,8 +1007,6 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
                     )}
                   />
                 </div>
-              </div>
-              <div className="row mb-3">
                 <div className="col-6">
                   <FormField
                     form={form}
@@ -945,11 +1035,11 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
                     )}
                   />
                 </div>
+              </div>
+              <div className="row mb-3">
                 <div className="col-6">
                   {renderDateField("paidDate", "Paid date", "enforcement-action-ticket-paid-date", undefined)}
                 </div>
-              </div>
-              <div className="row mb-3">
                 <div className="col-6">
                   {renderSelectField("ticketOutcomeCode", "Status", ticketOutcomeOptions, {
                     id: "enforcement-action-ticket-outcome",
@@ -958,6 +1048,8 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
                     isClearable: false,
                   })}
                 </div>
+              </div>
+              <div className="row mb-3">
                 <div className="col-6">
                   {renderDateField(
                     "appealHearingDate",
@@ -966,6 +1058,16 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
                     undefined,
                   )}
                 </div>
+                {showNoticeOfCancellation && (
+                  <div className="col-6">
+                    {renderTextField(
+                      "noticeOfCancellationNumber",
+                      "Notice of cancellation number",
+                      "Enter notice of cancellation number",
+                      { maxLength: 32 },
+                    )}
+                  </div>
+                )}
               </div>
             </>
           )}

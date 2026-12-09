@@ -642,6 +642,7 @@ export type CreateEnforcementActionInput = {
   approvalInd?: InputMaybe<Scalars['Boolean']['input']>;
   comment?: InputMaybe<Scalars['String']['input']>;
   contraventionIdentifier: Scalars['String']['input'];
+  contraventionNumber?: InputMaybe<Scalars['Int']['input']>;
   courtProsecutionStatusCode?: InputMaybe<Scalars['String']['input']>;
   dateIssued: Scalars['DateTime']['input'];
   dateServed?: InputMaybe<Scalars['DateTime']['input']>;
@@ -1388,6 +1389,40 @@ export type IPMAuthCategoryCodeType = {
   shortDescription?: Maybe<Scalars['String']['output']>;
 };
 
+export type IcbcImport = {
+  __typename?: 'IcbcImport';
+  createUserId?: Maybe<Scalars['String']['output']>;
+  createUtcTimestamp?: Maybe<Scalars['DateTime']['output']>;
+  fileHash: Scalars['String']['output'];
+  fileName: Scalars['String']['output'];
+  icbcImportGuid?: Maybe<Scalars['String']['output']>;
+  isAlreadyImported?: Maybe<Scalars['Boolean']['output']>;
+  lastReportDate?: Maybe<Scalars['Date']['output']>;
+  notFoundCount: Scalars['Int']['output'];
+  otherAgencyCount: Scalars['Int']['output'];
+  reportDate: Scalars['Date']['output'];
+  rowCount: Scalars['Int']['output'];
+  unchangedCount: Scalars['Int']['output'];
+  updateCount: Scalars['Int']['output'];
+  warnings: Array<IcbcImportWarning>;
+};
+
+export type IcbcImportInput = {
+  fileContent: Scalars['String']['input'];
+  fileName: Scalars['String']['input'];
+};
+
+export type IcbcImportWarning = {
+  __typename?: 'IcbcImportWarning';
+  contraventionNumber?: Maybe<Scalars['Int']['output']>;
+  detail?: Maybe<Scalars['String']['output']>;
+  investigationGuid?: Maybe<Scalars['String']['output']>;
+  investigationName?: Maybe<Scalars['String']['output']>;
+  lineNumber?: Maybe<Scalars['Int']['output']>;
+  message: Scalars['String']['output'];
+  ticketNumber?: Maybe<Scalars['String']['output']>;
+};
+
 export type ImageUpdateInput = {
   fileName: Scalars['String']['input'];
   verb: Scalars['String']['input'];
@@ -1827,6 +1862,7 @@ export type Mutation = {
   createEquipment: ComplaintOutcome;
   createEvent: Event;
   createExhibit: Exhibit;
+  createIcbcImport: IcbcImport;
   createInspection: Inspection;
   createInvestigation: Investigation;
   createLegislationSource: LegislationSource;
@@ -1984,6 +2020,11 @@ export type MutationcreateEventArgs = {
 
 export type MutationcreateExhibitArgs = {
   input: CreateUpdateExhibitInput;
+};
+
+
+export type MutationcreateIcbcImportArgs = {
+  input: IcbcImportInput;
 };
 
 
@@ -2922,6 +2963,8 @@ export type Query = {
   hairLengthCodes: Array<Maybe<HairLengthCode>>;
   hwcrOutcomeActionedByCodes: Array<Maybe<HWCROutcomeActionedByCode>>;
   hwcrOutcomeCodes: Array<Maybe<HWCROutcomeCode>>;
+  icbcImportValidation: IcbcImport;
+  icbcImports: Array<Maybe<IcbcImport>>;
   inactionJustificationCodes: Array<Maybe<InactionJustificationType>>;
   investigationAssignees: InvestigationAssignees;
   investigationCloseEligibility: InvestigationCloseEligibility;
@@ -3203,6 +3246,11 @@ export type QuerygetLeadsByOutcomeAnimalArgs = {
 
 export type QuerygetParksByAreaArgs = {
   parkAreaGuid: Scalars['String']['input'];
+};
+
+
+export type QueryicbcImportValidationArgs = {
+  input: IcbcImportInput;
 };
 
 
@@ -3581,6 +3629,7 @@ export type Ticket = {
   __typename?: 'Ticket';
   activeIndicator: Scalars['Boolean']['output'];
   appealHearingDate?: Maybe<Scalars['Date']['output']>;
+  contraventionNumber: Scalars['Int']['output'];
   enforcementActionIdentifier: Scalars['String']['output'];
   fineAmount: Scalars['Float']['output'];
   noticeOfCancellationNumber?: Maybe<Scalars['String']['output']>;
@@ -3656,6 +3705,7 @@ export type UpdateEnforcementActionInput = {
   appealHearingDate?: InputMaybe<Scalars['DateTime']['input']>;
   approvalInd?: InputMaybe<Scalars['Boolean']['input']>;
   comment?: InputMaybe<Scalars['String']['input']>;
+  contraventionNumber?: InputMaybe<Scalars['Int']['input']>;
   courtProsecutionStatusCode?: InputMaybe<Scalars['String']['input']>;
   dateIssued?: InputMaybe<Scalars['DateTime']['input']>;
   dateServed?: InputMaybe<Scalars['DateTime']['input']>;

@@ -1,0 +1,26 @@
+type IcbcImportWarning {
+  lineNumber: Int
+  ticketNumber: String
+  contraventionNumber: Int
+  message: String!
+  detail: String
+  investigationGuid: String
+  investigationName: String
+}
+
+type IcbcImport {
+  icbcImportGuid: String
+  fileName: String!
+  fileHash: String!
+  reportDate: Date!
+  rowCount: Int!
+  updateCount: Int!
+  unchangedCount: Int!
+  notFoundCount: Int!
+  otherAgencyCount: Int!
+  isAlreadyImported: Boolean
+  lastReportDate: Date
+  warnings: [IcbcImportWarning!]!
+  createUserId: String
+  createUtcTimestamp: DateTime
+}

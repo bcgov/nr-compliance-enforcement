@@ -77,7 +77,7 @@ export class EnforcementActionResolver {
     } catch (error) {
       this.logger.error("Update enforcement action error:", error?.message ?? error);
       throw new GraphQLError("Error updating enforcement action", {
-        extensions: { code: "INTERNAL_SERVER_ERROR" },
+        extensions: { code: "INTERNAL_SERVER_ERROR", originalError: error.message },
       });
     }
   }

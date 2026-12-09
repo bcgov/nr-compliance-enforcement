@@ -22,3 +22,10 @@ export const DECISION_DETAIL_INCLUDE = {
   court_prosecution: activeDetailInclude,
   administrative_penalty: activeDetailInclude,
 };
+
+export const TICKET_NUMBER_FORMAT = /^[A-Z]{2}\d{8}$/;
+
+export const TICKET_NUMBER_FORMAT_MESSAGE = "Ticket number must be 2 letters followed by 8 digits";
+export const TICKET_CONTRAVENTION_NUMBER_MESSAGE = "Number of contravention must be 1, 2 or 3";
+export const TICKET_DUPLICATE_MESSAGE =
+  "This ticket number and number of contravention already exist on another violation ticket";
