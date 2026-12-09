@@ -1,4 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
+import { GraphQLError } from "graphql";
 import { InvestigationPrismaService } from "../../prisma/investigation/prisma.investigation.service";
 import { InjectMapper } from "@automapper/nestjs";
 import { Mapper } from "@automapper/core";
@@ -10,7 +11,15 @@ import {
 } from "src/investigation/enforcement_action/dto/enforcement_action";
 import { withRlsTransaction } from "../../pg-session-extension/with-rls-transaction";
 import { InvestigationService } from "../investigation/investigation.service";
-import { DECISION_DETAIL_TABLES, DecisionDetailTable, DECISION_DETAIL_INCLUDE } from "./enforcement_action.constants";
+import {
+  DECISION_DETAIL_TABLES,
+  DecisionDetailTable,
+  DECISION_DETAIL_INCLUDE,
+  TICKET_CONTRAVENTION_NUMBER_MESSAGE,
+  TICKET_DUPLICATE_MESSAGE,
+  TICKET_NUMBER_FORMAT,
+  TICKET_NUMBER_FORMAT_MESSAGE,
+} from "./enforcement_action.constants";
 
 @Injectable()
 export class EnforcementActionService {
@@ -133,6 +142,38 @@ export class EnforcementActionService {
     }
   }
 
+  private validateTicketNumber(ticketTypeCode: string, ticketNumber: string): void {
+    if (ticketTypeCode === "PROV" && !TICKET_NUMBER_FORMAT.test(ticketNumber)) {
+      throw new GraphQLError(TICKET_NUMBER_FORMAT_MESSAGE, {});
+    }
+  }
+
+  private validateContraventionNumber(contraventionNumber: number): void {
+    if (![1, 2, 3].includes(contraventionNumber)) {
+      throw new GraphQLError(TICKET_CONTRAVENTION_NUMBER_MESSAGE, {});
+    }
+  }
+
+  private async validateTicketUniqueness(
+    db: any,
+    ticketNumber: string,
+    contraventionNumber: number,
+    excludeEnforcementActionGuid?: string,
+  ): Promise<void> {
+    const duplicateTicket = await db.ticket.findFirst({
+      where: {
+        ticket_number: ticketNumber,
+        contravention_number: contraventionNumber,
+        active_ind: true,
+        ...(excludeEnforcementActionGuid && { enforcement_action_guid: { not: excludeEnforcementActionGuid } }),
+      },
+    });
+
+    if (duplicateTicket) {
+      throw new GraphQLError(TICKET_DUPLICATE_MESSAGE, {});
+    }
+  }
+
   async findMany(contraventionIdentifier: string, partyIdentifier: string): Promise<EnforcementAction[]> {
     const xref = await this.prisma.contravention_party_xref.findFirst({
       where: {
@@ -195,6 +236,8 @@ export class EnforcementActionService {
   async create(input: CreateEnforcementActionInput): Promise<EnforcementAction> {
     try {
       let enforcementAction;
+      const ticketNumber = input.ticketNumber?.trim().toUpperCase();
+      const contraventionNumber = input.contraventionNumber ?? 1;
 
       await withRlsTransaction(this.prisma, async (db) => {
         // Looked up inside the transaction (rather than before it) so a concurrent request can't
@@ -231,6 +274,12 @@ export class EnforcementActionService {
             },
           }));
 
+        if (input.ticketOutcomeCode && input.fineAmount !== undefined) {
+          this.validateTicketNumber(input.ticketTypeCode, ticketNumber);
+          this.validateContraventionNumber(contraventionNumber);
+          await this.validateTicketUniqueness(db, ticketNumber, contraventionNumber);
+        }
+
         enforcementAction = await db.enforcement_action.create({
           data: {
             contravention_party_xref_guid: xref.contravention_party_xref_guid,
@@ -250,7 +299,8 @@ export class EnforcementActionService {
                     ticket_outcome_code: input.ticketOutcomeCode,
                     fine_amount: input.fineAmount,
                     paid_amount: input.paidAmount,
-                    ticket_number: input.ticketNumber,
+                    ticket_number: ticketNumber,
+                    contravention_number: contraventionNumber,
                     paid_date: input.paidDate,
                     ticket_type_code: input.ticketTypeCode ?? null,
                     appeal_hearing_date: input.appealHearingDate ?? null,
@@ -326,6 +376,12 @@ export class EnforcementActionService {
         const isViolationTicket = input.ticketOutcomeCode !== undefined && input.fineAmount !== undefined;
 
         if (isViolationTicket) {
+          const ticketNumber = input.ticketNumber?.trim().toUpperCase();
+          const contraventionNumber = input.contraventionNumber ?? 1;
+          this.validateTicketNumber(input.ticketTypeCode, ticketNumber);
+          this.validateContraventionNumber(contraventionNumber);
+          await this.validateTicketUniqueness(db, ticketNumber, contraventionNumber, input.enforcementActionIdentifier);
+
           const existingTicket = await db.ticket.findFirst({
             where: {
               enforcement_action_guid: input.enforcementActionIdentifier,
@@ -340,7 +396,8 @@ export class EnforcementActionService {
                 ticket_outcome_code: input.ticketOutcomeCode,
                 fine_amount: input.fineAmount,
                 paid_amount: input.paidAmount,
-                ticket_number: input.ticketNumber,
+                ticket_number: ticketNumber,
+                contravention_number: contraventionNumber,
                 notice_of_cancellation_number: input.noticeOfCancellationNumber,
                 paid_date: input.paidDate,
                 ticket_type_code: input.ticketTypeCode ?? null,
@@ -356,7 +413,8 @@ export class EnforcementActionService {
                 ticket_outcome_code: input.ticketOutcomeCode,
                 fine_amount: input.fineAmount,
                 paid_amount: input.paidAmount,
-                ticket_number: input.ticketNumber,
+                ticket_number: ticketNumber,
+                contravention_number: contraventionNumber,
                 notice_of_cancellation_number: input.noticeOfCancellationNumber,
                 paid_date: input.paidDate,
                 ticket_type_code: input.ticketTypeCode ?? null,

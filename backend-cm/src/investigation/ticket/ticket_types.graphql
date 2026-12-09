@@ -5,6 +5,7 @@ type Ticket {
   fineAmount: Float!
   paidAmount: Float
   ticketNumber: String!
+  contraventionNumber: Int!
   activeIndicator: Boolean!
   paidDate: Date
   ticketTypeCode: String
