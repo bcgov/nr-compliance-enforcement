@@ -1,0 +1,8 @@
+type Query {
+  icbcImports: [IcbcImport]!
+  icbcImportValidation(input: IcbcImportInput!): IcbcImport!
+}
+
+type Mutation {
+  createIcbcImport(input: IcbcImportInput!): IcbcImport!
+}

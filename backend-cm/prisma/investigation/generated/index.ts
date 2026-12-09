@@ -9,6 +9,8 @@ import { enforcement_action_code_agency_xref as _enforcement_action_code_agency_
 import { enforcement_action_h as _enforcement_action_h } from "./enforcement_action_h";
 import { exhibit as _exhibit } from "./exhibit";
 import { flyway_schema_history as _flyway_schema_history } from "./flyway_schema_history";
+import { icbc_import as _icbc_import } from "./icbc_import";
+import { icbc_import_h as _icbc_import_h } from "./icbc_import_h";
 import { investigation as _investigation } from "./investigation";
 import { investigation_address as _investigation_address } from "./investigation_address";
 import { investigation_alias as _investigation_alias } from "./investigation_alias";
@@ -62,6 +64,7 @@ import { sanction_type_code as _sanction_type_code } from "./sanction_type_code"
 import { ticket_type_code as _ticket_type_code } from "./ticket_type_code";
 import { warning as _warning } from "./warning";
 import { warning_h as _warning_h } from "./warning_h";
+import { ticket_payment as _ticket_payment } from "./ticket_payment";
 
 export namespace PrismaModel {
   export class activity_note extends _activity_note {}
@@ -75,6 +78,8 @@ export namespace PrismaModel {
   export class enforcement_action_h extends _enforcement_action_h {}
   export class exhibit extends _exhibit {}
   export class flyway_schema_history extends _flyway_schema_history {}
+  export class icbc_import extends _icbc_import {}
+  export class icbc_import_h extends _icbc_import_h {}
   export class investigation extends _investigation {}
   export class investigation_address extends _investigation_address {}
   export class investigation_alias extends _investigation_alias {}
@@ -128,6 +133,7 @@ export namespace PrismaModel {
   export class ticket_type_code extends _ticket_type_code {}
   export class warning extends _warning {}
   export class warning_h extends _warning_h {}
+  export class ticket_payment extends _ticket_payment {}
 
   export const extraModels = [
     activity_note,
@@ -141,6 +147,8 @@ export namespace PrismaModel {
     enforcement_action_h,
     exhibit,
     flyway_schema_history,
+    icbc_import,
+    icbc_import_h,
     investigation,
     investigation_address,
     investigation_alias,
@@ -194,5 +202,6 @@ export namespace PrismaModel {
     ticket_type_code,
     warning,
     warning_h,
+    ticket_payment,
   ];
 }

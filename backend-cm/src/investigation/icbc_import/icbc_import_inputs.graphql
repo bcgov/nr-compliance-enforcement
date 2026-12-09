@@ -1,0 +1,4 @@
+input IcbcImportInput {
+  fileName: String!
+  fileContent: String!
+}

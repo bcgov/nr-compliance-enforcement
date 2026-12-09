@@ -60,6 +60,8 @@ import TaskCreate from "@/app/components/containers/investigations/details/inves
 import InvestigationPartyEdit from "@/app/components/containers/investigations/details/investigation-party/create/investigation-party-edit";
 import InvestigationPartyView from "@/app/components/containers/investigations/details/investigation-party/view/investigation-party-view";
 import { LegislationManagement } from "@/app/components/containers/admin/legislation-management";
+import { IcbcImportManagement } from "@/app/components/containers/admin/icbc-import-management";
+import { IcbcImportHistory } from "@/app/components/containers/admin/icbc-import-history";
 
 const App: FC = () => {
   const dispatch = useAppDispatch();
@@ -352,6 +354,16 @@ const App: FC = () => {
             <Route
               path="/admin/law/:legislationSourceGuid"
               element={<LegislationManagement />}
+            />
+          </Route>
+          <Route element={<ProtectedRoutes roles={[Roles.GLOBAL_ADMINISTRATOR]} />}>
+            <Route
+              path="/admin/icbc"
+              element={<IcbcImportManagement />}
+            />
+            <Route
+              path="/admin/icbc/history"
+              element={<IcbcImportHistory />}
             />
           </Route>
           <Route

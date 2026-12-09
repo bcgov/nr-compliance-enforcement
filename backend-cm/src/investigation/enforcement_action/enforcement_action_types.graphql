@@ -35,6 +35,7 @@ input CreateEnforcementActionInput {
   fineAmount: Float
   paidAmount: Float
   ticketNumber: String
+  contraventionNumber: Int
   paidDate: DateTime
   comment: String
   issuingOfficerIdentifier: String
@@ -66,6 +67,7 @@ input UpdateEnforcementActionInput {
   fineAmount: Float
   paidAmount: Float
   ticketNumber: String
+  contraventionNumber: Int
   paidDate: DateTime
   comment: String
   issuingOfficerIdentifier: String

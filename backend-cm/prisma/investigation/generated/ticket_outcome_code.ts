@@ -1,4 +1,5 @@
 import { ticket } from "./ticket";
+import { ticket_payment } from "./ticket_payment";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class ticket_outcome_code {
@@ -31,4 +32,7 @@ export class ticket_outcome_code {
 
   @ApiProperty({ isArray: true, type: () => ticket })
   ticket_ticket_ticket_outcome_codeToticket_outcome_code: ticket[];
+
+  @ApiProperty({ isArray: true, type: () => ticket_payment })
+  ticket_payment_ticket_payment_ticket_outcome_codeToticket_outcome_code: ticket_payment[];
 }
