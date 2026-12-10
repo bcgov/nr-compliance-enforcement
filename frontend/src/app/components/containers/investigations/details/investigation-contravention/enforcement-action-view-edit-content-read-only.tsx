@@ -163,6 +163,11 @@ export const EnforcementActionViewEditContentReadOnly: FC<EnforcementActionViewE
                   <Field label="Ticket number">{ticket.ticketNumber || "—"}</Field>
                 </div>
                 <div className="col-6">
+                  <Field label="Number of contravention">
+                    {ticket.contraventionNumber != null ? `${ticket.contraventionNumber}` : "—"}
+                  </Field>
+                </div>
+                <div className="col-6">
                   <Field label="Fine Amount">{ticket.fineAmount != null ? `${ticket.fineAmount}` : "—"}</Field>
                 </div>
                 <div className="col-6">

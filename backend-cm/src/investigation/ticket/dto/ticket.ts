@@ -8,11 +8,16 @@ export class Ticket {
   fineAmount: number;
   paidAmount?: number;
   ticketNumber: string;
+  contraventionNumber: number;
   activeIndicator: boolean;
   paidDate?: Date;
   ticketTypeCode?: string;
   appealHearingDate?: Date;
   noticeOfCancellationNumber: string;
+  importedPaidAmount?: number;
+  importedPaidDate?: Date;
+  investigationGuid?: string;
+  investigationName?: string;
 }
 
 export const mapPrismaTicketToTicket = (mapper: Mapper) => {
@@ -45,6 +50,10 @@ export const mapPrismaTicketToTicket = (mapper: Mapper) => {
       mapFrom((src) => src.ticket_number),
     ),
     forMember(
+      (dest) => dest.contraventionNumber,
+      mapFrom((src) => src.contravention_number),
+    ),
+    forMember(
       (dest) => dest.activeIndicator,
       mapFrom((src) => src.active_ind),
     ),
@@ -63,6 +72,24 @@ export const mapPrismaTicketToTicket = (mapper: Mapper) => {
     forMember(
       (dest) => dest.noticeOfCancellationNumber,
       mapFrom((src) => src.notice_of_cancellation_number),
+    ),
+    forMember(
+      (dest) => dest.importedPaidAmount,
+      mapFrom((src) => src.imported_paid_amount),
+    ),
+    forMember(
+      (dest) => dest.importedPaidDate,
+      mapFrom((src) => src.imported_paid_date),
+    ),
+    forMember(
+      (dest) => dest.investigationGuid,
+      mapFrom(
+        (src) => src.enforcement_action?.contravention_party_xref?.contravention?.investigation?.investigation_guid,
+      ),
+    ),
+    forMember(
+      (dest) => dest.investigationName,
+      mapFrom((src) => src.enforcement_action?.contravention_party_xref?.contravention?.investigation?.name),
     ),
   );
 };
