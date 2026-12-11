@@ -11,26 +11,37 @@ const EXPORT_SECTION_OPTIONS: Array<{ value: InvestigationExportSection; label: 
   { value: "exhibits", label: "Exhibits ledger" },
 ];
 
-// Every section is selected by default
-const ALL_SECTIONS = EXPORT_SECTION_OPTIONS.map((option) => option.value);
-
 interface ExportInvestigationModalProps {
   show: boolean;
   onHide: () => void;
   onExport: (sections: InvestigationExportSection[]) => void;
+  availableSections: InvestigationExportSection[];
+  isLoading: boolean;
 }
 
-export const ExportInvestigationModal: FC<ExportInvestigationModalProps> = ({ show, onHide, onExport }) => {
-  const [selectedSections, setSelectedSections] = useState<InvestigationExportSection[]>(ALL_SECTIONS);
+export const ExportInvestigationModal: FC<ExportInvestigationModalProps> = ({
+  show,
+  onHide,
+  onExport,
+  availableSections,
+  isLoading,
+}) => {
+  // Tracks what the user has unticked, so every available section starts selected, including any that become
+  // available once the counts have loaded
+  const [deselectedSections, setDeselectedSections] = useState<InvestigationExportSection[]>([]);
+
+  const selectedSections = EXPORT_SECTION_OPTIONS.map((option) => option.value).filter(
+    (section) => availableSections.includes(section) && !deselectedSections.includes(section),
+  );
 
   const handleHide = () => {
-    setSelectedSections(ALL_SECTIONS);
+    setDeselectedSections([]);
     onHide();
   };
 
   const handleToggle = (section: InvestigationExportSection) => {
-    setSelectedSections((prev) =>
-      prev.includes(section) ? prev.filter((selected) => selected !== section) : [...prev, section],
+    setDeselectedSections((prev) =>
+      prev.includes(section) ? prev.filter((deselected) => deselected !== section) : [...prev, section],
     );
   };
 
@@ -59,6 +70,7 @@ export const ExportInvestigationModal: FC<ExportInvestigationModalProps> = ({ sh
               label={label}
               checked={selectedSections.includes(value)}
               onChange={() => handleToggle(value)}
+              disabled={!availableSections.includes(value)}
             />
           ))}
         </Form>
@@ -75,7 +87,7 @@ export const ExportInvestigationModal: FC<ExportInvestigationModalProps> = ({ sh
           id="export-investigation-modal-export-button"
           variant="primary"
           onClick={handleExport}
-          disabled={selectedSections.length === 0}
+          disabled={isLoading || selectedSections.length === 0}
         >
           Export
         </Button>

@@ -22,6 +22,7 @@ import { exportEntireInvestigation } from "@/app/store/reducers/documents-thunks
 import { createDownloadProgressHandler } from "@/app/common/attachment-download-helper";
 import { ExportInvestigationModal } from "@/app/components/modal/instances/export-investigation-modal";
 import { InvestigationExportSection } from "@/app/types/exports/investigation-export-section";
+import { useInvestigationExportAvailability } from "@/app/components/containers/investigations/hooks/use-investigation-export-availability";
 
 const UPDATE_INVESTIGATION = gql`
   mutation UpdateInvestigation($investigationGuid: String!, $input: UpdateInvestigationInput!) {
@@ -62,6 +63,8 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
   const [showAssignModal, setShowAssignModal] = useState(false);
 
   const [showExportModal, setShowExportModal] = useState(false);
+  // Only checked while the export modal is open
+  const exportAvailability = useInvestigationExportAvailability(investigation, showExportModal);
   const currentDownload = useAppSelector(selectCurrentDownload);
   const isDownloadInProgress =
     !!investigation?.investigationGuid && currentDownload?.downloadId === investigation.investigationGuid;
@@ -378,6 +381,8 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
         show={showExportModal}
         onHide={handleCloseExportModal}
         onExport={handleExport}
+        availableSections={exportAvailability.availableSections}
+        isLoading={exportAvailability.isLoading}
       />
     </>
   );
