@@ -10,10 +10,13 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl dnsutils \
  && mkdir /tmp/pw \
  && npm install --prefix /tmp/pw --ignore-scripts --no-save --no-audit --no-fund "playwright@${PLAYWRIGHT_VERSION}" \
- && node /tmp/pw/node_modules/playwright/cli.js install --with-deps webkit \
+ && node /tmp/pw/node_modules/playwright/cli.js install --with-deps webkit firefox chrome msedge \
  && rm -rf /tmp/pw /var/lib/apt/lists/* /root/.npm \
  && chown -R 1000:0 /ms-playwright \
  && chmod -R g+rwX /ms-playwright
+
+# Chrome, Edge and Firefox won't launch without a writable HOME; a random UID (OpenShift) gets / otherwise
+ENV HOME=/tmp
 
 # One-shot test runner, not a service: there is nothing to probe
 HEALTHCHECK NONE
