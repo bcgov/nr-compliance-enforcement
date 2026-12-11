@@ -1,12 +1,16 @@
 import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getDisplayFilename, Attachment, fetchAttachmentsWithMetadata } from "@common/attachment-utils";
+import {
+  getDisplayFilename,
+  Attachment,
+  fetchAttachmentsWithMetadata,
+  prepareInvestigationAttachments,
+} from "@common/attachment-utils";
 import { InvestigationParty, Task } from "@/generated/graphql";
 import { SORT_TYPES } from "@constants/sort-direction";
 import { attachmentUploadComplete$ } from "@/app/types/events/attachment-events";
 import { selectOfficers } from "@/app/store/reducers/officer";
 import { useAppSelector } from "@/app/hooks/hooks";
-import { getPartyName } from "@/app/common/party-name";
 
 interface UseInvestigationAttachmentsParams {
   investigationIdentifier: string;
@@ -86,27 +90,7 @@ export const useInvestigationAttachments = (
   const attachmentResults = useMemo(() => {
     const attachments = query.data ?? [];
 
-    // Get task numbers and match "taken by" against officers then parties
-    let items: Attachment[] = attachments.map((attachment) => {
-      const task = attachment.taskId ? tasks.find((t) => t.taskIdentifier === attachment.taskId) : undefined;
-      const officer = officers?.find((o) => o.app_user_guid === attachment.takenBy);
-      const party = parties.find((p) => p.partyIdentifier === attachment.takenBy);
-      let takenByName: string | null = null;
-      if (officer) {
-        takenByName = `${officer.last_name}, ${officer.first_name}`;
-      } else if (party) {
-        takenByName = getPartyName(party);
-      }
-      return {
-        ...attachment,
-        taskNumber: task?.taskNumber,
-        takenByName,
-      };
-    });
-
-    // Filter to only include attachments belonging to the provided tasks or enforcement actions
-    const taskIdentifiers = new Set(tasks.map((t) => t.taskIdentifier));
-    items = items.filter((a) => a.enforcementActionId || (a.taskId && taskIdentifiers.has(a.taskId)));
+    let items: Attachment[] = prepareInvestigationAttachments(attachments, tasks, parties, officers);
 
     // Filter by search term
     if (search) {

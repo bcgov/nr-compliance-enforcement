@@ -10,7 +10,7 @@ import AttachmentEnum from "@/app/constants/attachment-enum";
 import { getAttachments } from "@/app/store/reducers/attachments";
 import { ExportTaskInput } from "@/app/types/api-params/export-task-input";
 import { bulkDownload, BulkDownloadProgressCallback, FileWithPresignedUrl } from "@/app/store/reducers/bulk-download";
-import { fetchAttachmentsWithMetadata } from "@/app/common/attachment-utils";
+import { Attachment, fetchAttachmentsWithMetadata } from "@/app/common/attachment-utils";
 import { ToggleError } from "@/app/common/toast";
 import { InvestigationReportSection } from "@/app/types/exports/investigation-report-section";
 
@@ -111,6 +111,22 @@ const downloadPdf = (data: ArrayBuffer, fileName: string, elementId: string) => 
   link.click();
   link.remove();
 };
+
+// Requests a PDF export from the document API and returns the PDF data
+const requestPdf = async (path: string, params: object): Promise<ArrayBuffer> => {
+  axios.defaults.headers.common["Authorization"] = `Bearer ${localStorage.getItem(AUTH_TOKEN)}`;
+
+  const url = `${config.API_BASE_URL}/v1/document/${path}`;
+  const response = await axios.post(url, params, { responseType: "arraybuffer" });
+
+  return response.data;
+};
+
+// Attachments for a single task, newest first, as shown in the task export
+const getTaskAttachments = (allAttachments: Attachment[], taskId: string): Attachment[] =>
+  allAttachments
+    .filter((a) => a.taskId === taskId)
+    .sort((a, b) => new Date(b.date ?? 0).getTime() - new Date(a.date ?? 0).getTime());
 
 interface ComplaintPdfResult {
   data: ArrayBuffer;
@@ -264,23 +280,13 @@ export const exportTask =
   async () => {
     try {
       const allAttachments = await fetchAttachmentsWithMetadata(investigationId);
-      const attachments = allAttachments
-        .filter((a) => a.taskId === taskId)
-        .sort((a, b) => new Date(b.date ?? 0).getTime() - new Date(a.date ?? 0).getTime());
-
-      const axiosConfig: AxiosRequestConfig = {
-        responseType: "arraybuffer",
-      };
-
-      axios.defaults.headers.common["Authorization"] = `Bearer ${localStorage.getItem(AUTH_TOKEN)}`;
+      const attachments = getTaskAttachments(allAttachments, taskId);
 
       const exportTaskInput = generateExportTaskInputParams(investigationId, taskId, taskNumber, attachments);
 
-      const url = `${config.API_BASE_URL}/v1/document/export-task`;
+      const data = await requestPdf("export-task", exportTaskInput);
 
-      const response = await axios.post(url, exportTaskInput, axiosConfig);
-
-      downloadPdf(response.data, exportTaskInput.fileName, "hidden-details-screen-export-task");
+      downloadPdf(data, exportTaskInput.fileName, "hidden-details-screen-export-task");
 
       return "success";
     } catch (error) {
@@ -395,19 +401,11 @@ export const exportParty =
   ): ThunkAction<Promise<string | undefined>, RootState, unknown, Action<string>> =>
   async () => {
     try {
-      const axiosConfig: AxiosRequestConfig = {
-        responseType: "arraybuffer",
-      };
-
-      axios.defaults.headers.common["Authorization"] = `Bearer ${localStorage.getItem(AUTH_TOKEN)}`;
-
       const params = generateExportPartyParams(partyIdentifier, partyName, investigationGuid);
 
-      const url = `${config.API_BASE_URL}/v1/document/export-party`;
+      const data = await requestPdf("export-party", params);
 
-      const response = await axios.post(url, params, axiosConfig);
-
-      downloadPdf(response.data, params.fileName, "hidden-export-party");
+      downloadPdf(data, params.fileName, "hidden-export-party");
 
       return "success";
     } catch (error) {

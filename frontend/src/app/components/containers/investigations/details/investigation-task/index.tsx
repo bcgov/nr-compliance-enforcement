@@ -19,9 +19,8 @@ import { selectOfficers } from "@/app/store/reducers/officer";
 import { selectCurrentDownload } from "@/app/store/reducers/bulk-download";
 import { exportTasksList } from "@/app/store/reducers/documents-thunks";
 import { createDownloadProgressHandler } from "@/app/common/attachment-download-helper";
-import { escapeCsvCell } from "@/app/common/methods";
+import { buildTasksLedgerCsv, sortTasksByNumber } from "@/app/common/investigation-export-utils";
 import { useInvestigationReadOnly } from "../../hooks/use-investigation-read-only";
-import { formatDateObjectAsString, parseUTCTimestampToLocal } from "@/app/common/date-utils";
 
 const CREATE_TASK = gql`
   mutation CreateTask($input: CreateUpdateTaskInput!) {
@@ -109,32 +108,9 @@ export const InvestigationTasksNew: FC<InvestigationTasksNewProps> = ({ investig
         draggable: false,
       });
 
-      const sortedTasks = [...filteredTasks].sort((a, b) => (a.taskNumber ?? 0) - (b.taskNumber ?? 0));
+      const sortedTasks = sortTasksByNumber(filteredTasks);
 
-      const headers = ["Task #", "Category", "Subject", "Status", "Officer assigned", "Due date", "Last updated"];
-
-      const rows = sortedTasks.map((t) => {
-        const category = taskCategories.find((c) => c.value === t.taskCategoryTypeCode)?.label ?? "";
-        const status = taskStatuses.find((s) => s.value === t.taskStatusCode)?.label ?? "";
-        const officer = officers?.find((o) => o.app_user_guid === t.assignedUserIdentifier);
-        const officerName = officer ? `${officer.last_name}, ${officer.first_name}` : "";
-
-        return [
-          `Task ${t.taskNumber ?? ""}`,
-          category,
-          t.subject ?? "",
-          status,
-          officerName,
-          formatDateObjectAsString(parseUTCTimestampToLocal(t.dueDate ?? undefined), { format: "date" }),
-          formatDateObjectAsString(parseUTCTimestampToLocal(t.updatedDate ?? t.createdDate ?? undefined), {
-            format: "dateTime",
-          }),
-        ]
-          .map((v) => escapeCsvCell(v ?? ""))
-          .join(",");
-      });
-
-      const csv = [headers.join(","), ...rows].join("\n");
+      const csv = buildTasksLedgerCsv(sortedTasks, taskCategories, taskStatuses, officers);
 
       const onProgress = createDownloadProgressHandler(toastId);
 
