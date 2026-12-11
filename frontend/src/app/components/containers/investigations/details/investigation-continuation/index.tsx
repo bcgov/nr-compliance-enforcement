@@ -11,7 +11,6 @@ import { RootState } from "@/app/store/store";
 import { selectOfficersByAgency } from "@/app/store/reducers/officer";
 import { useAppDispatch, useAppSelector } from "@/app/hooks/hooks";
 import { appUserGuid, openModal } from "@/app/store/reducers/app";
-import { exportContinuationReport } from "@/app/store/reducers/documents-thunks";
 import { RichTextRenderer } from "@/app/components/common/rich-text-renderer";
 import { ToggleError, ToggleSuccess } from "@/app/common/toast";
 import { ActivityNoteEditor, SAVE_ACTIVITY_NOTE } from "@/app/components/common/activity-note";
@@ -187,16 +186,6 @@ export const InvestigationContinuation: FC<InvestigationContinuationProps> = ({ 
         style={{ justifyContent: "flex-start" }}
       >
         <h2>Continuation report</h2>
-        <Button
-          variant="outline-primary"
-          size="sm"
-          id="details-screen-export-continuation-report-button"
-          onClick={() => dispatch(exportContinuationReport(investigationGuid))}
-          disabled={!investigationGuid || reports?.length === 0}
-        >
-          <i className="bi bi-download"></i>
-          <span>Download report</span>
-        </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

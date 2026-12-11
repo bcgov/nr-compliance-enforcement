@@ -9,9 +9,6 @@ import { selectOfficers } from "@/app/store/reducers/officer";
 type Props = {
   toggleShowMobileFilters: MouseEventHandler;
   toggleShowDesktopFilters: MouseEventHandler;
-  onExport: () => void;
-  isExportDisabled: boolean;
-  isDownloadInProgress: boolean;
   onAddTask: () => void;
   isAddTaskDisabled: boolean;
 };
@@ -19,9 +16,6 @@ type Props = {
 export const TaskFilterBar: FC<Props> = ({
   toggleShowMobileFilters,
   toggleShowDesktopFilters,
-  onExport,
-  isExportDisabled,
-  isDownloadInProgress,
   onAddTask,
   isAddTaskDisabled,
 }) => {
@@ -116,20 +110,10 @@ export const TaskFilterBar: FC<Props> = ({
         )}
 
         <Button
-          id="export-tasks-button"
-          variant="outline-primary"
-          size="sm"
-          className="icon-start ms-auto"
-          onClick={onExport}
-          disabled={isExportDisabled || isDownloadInProgress}
-        >
-          <i className="bi bi-download"></i>
-          <span className="ms-1">{isDownloadInProgress ? "Downloading..." : "Download and export data"}</span>
-        </Button>
-        <Button
           id="add-task-button"
           variant="primary"
           size="sm"
+          className="ms-auto"
           onClick={onAddTask}
           disabled={isAddTaskDisabled}
         >
