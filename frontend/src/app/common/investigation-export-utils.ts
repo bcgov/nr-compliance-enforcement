@@ -16,7 +16,7 @@ export interface AttachmentsExport {
 }
 
 // A code table entry mapped to a label/value pair, as returned by the code table selectors
-type CodeTableOption = { label: string; value: BaseCodeTable[string] };
+export type CodeTableOption = { label: string; value: BaseCodeTable[string] };
 
 // Joins folder names into a zip path, skipping any that are empty
 const joinFolders = (...folders: Array<string | undefined>): string | undefined =>
