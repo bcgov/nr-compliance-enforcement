@@ -8,6 +8,7 @@ import {
 import {
   downloadPdf,
   getUniqueFileName,
+  mapWithLimit,
   requestPdf,
   requestPdfZipFile,
   toCsvBlob,
@@ -43,6 +44,9 @@ import { InvestigationReportSection } from "@/app/types/exports/investigation-re
 import { InvestigationParty, Task } from "@/generated/graphql";
 import { Action, ThunkAction } from "@reduxjs/toolkit";
 import { format } from "date-fns";
+
+// How many PDFs are requested at once, so a large investigation doesn't flood the document service
+const PDF_REQUEST_CONCURRENCY = 4;
 
 interface InvestigationExportContext {
   investigationGuid: string;
@@ -105,10 +109,8 @@ const buildPartyProfileFiles = async (context: InvestigationExportContext): Prom
     return { params, fileName: getUniqueFileName(params.fileName, usedNames) };
   });
 
-  return Promise.all(
-    requests.map(async ({ params, fileName }) => {
-      return requestPdfZipFile("export-party", params, fileName, folder, objectUrlsToRevoke);
-    }),
+  return mapWithLimit(requests, PDF_REQUEST_CONCURRENCY, ({ params, fileName }) =>
+    requestPdfZipFile("export-party", params, fileName, folder, objectUrlsToRevoke),
   );
 };
 
@@ -127,18 +129,16 @@ const buildTaskFiles = async (context: InvestigationExportContext): Promise<File
 
   const sortedTasks = sortTasksByNumber(tasks);
 
-  const pdfFiles = await Promise.all(
-    sortedTasks.map(async (task) => {
-      const attachments = getTaskAttachments(allAttachments, task.taskIdentifier);
-      const exportTaskInput = generateExportTaskInputParams(
-        investigationGuid,
-        task.taskIdentifier,
-        task.taskNumber ?? 0,
-        attachments,
-      );
-      return requestPdfZipFile("export-task", exportTaskInput, exportTaskInput.fileName, folder, objectUrlsToRevoke);
-    }),
-  );
+  const pdfFiles = await mapWithLimit(sortedTasks, PDF_REQUEST_CONCURRENCY, async (task) => {
+    const attachments = getTaskAttachments(allAttachments, task.taskIdentifier);
+    const exportTaskInput = generateExportTaskInputParams(
+      investigationGuid,
+      task.taskIdentifier,
+      task.taskNumber ?? 0,
+      attachments,
+    );
+    return requestPdfZipFile("export-task", exportTaskInput, exportTaskInput.fileName, folder, objectUrlsToRevoke);
+  });
 
   const csv = buildTasksLedgerCsv(sortedTasks, taskCategories, taskStatuses, officers);
   const today = format(new Date(), "yyyy-MM-dd");

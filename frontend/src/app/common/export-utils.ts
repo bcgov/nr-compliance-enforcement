@@ -107,3 +107,20 @@ export const requestPdfZipFile = async (
     return toErrorPlaceholderZipFile(fileName, folder, error, objectUrlsToRevoke);
   }
 };
+
+// Maps items through an async function with at most `limit` running at once, keeping results in the items' order
+export const mapWithLimit = async <T, R>(items: T[], limit: number, mapper: (item: T) => Promise<R>): Promise<R[]> => {
+  const results: R[] = [];
+  let nextIndex = 0;
+
+  // Each worker takes the next item as soon as it finishes one
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      results[index] = await mapper(items[index]);
+    }
+  };
+
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+};
