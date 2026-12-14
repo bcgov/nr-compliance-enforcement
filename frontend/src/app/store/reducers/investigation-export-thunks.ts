@@ -26,7 +26,12 @@ import { getPartyName } from "@/app/common/party-name";
 import { ToggleError } from "@/app/common/toast";
 import AttachmentEnum from "@/app/constants/attachment-enum";
 import { SORT_TYPES } from "@/app/constants/sort-direction";
-import { bulkDownload, BulkDownloadProgressCallback, FileWithPresignedUrl } from "@/app/store/reducers/bulk-download";
+import {
+  bulkDownload,
+  BulkDownloadProgressCallback,
+  FileWithPresignedUrl,
+  selectIsBulkDownloadInProgress,
+} from "@/app/store/reducers/bulk-download";
 import { selectTaskCategory, selectTaskStatus } from "@/app/store/reducers/code-table-selectors";
 import { selectOfficers } from "@/app/store/reducers/officer";
 import { AppThunk, RootState } from "@/app/store/store";
@@ -188,6 +193,12 @@ export const exportEntireInvestigation =
     onProgress?: BulkDownloadProgressCallback,
   ): AppThunk<Promise<void>> =>
   async (dispatch, getState) => {
+    // Checked before generating any PDFs, matching bulkDownload's check, so the work isn't done only to be rejected
+    if (selectIsBulkDownloadInProgress(getState())) {
+      ToggleError("A download is already in progress. Please wait.");
+      return;
+    }
+
     const objectUrlsToRevoke: string[] = [];
 
     try {
