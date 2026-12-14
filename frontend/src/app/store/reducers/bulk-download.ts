@@ -68,6 +68,8 @@ export interface FileWithPresignedUrl {
   url: string;
   folder?: string;
   isChefsAttachment?: boolean;
+  // A file that couldn't be generated: its placeholder is still zipped, but it counts as failed in the summary
+  isErrorPlaceholder?: boolean;
 }
 
 export interface BulkDownloadProgressEvent {
@@ -355,7 +357,12 @@ async function createZipWithZipJs(
 
     try {
       const result = await processSingleFile(file, zipWriter, updateFileProgress, showCompressing);
-      completedFiles++;
+      if (file.isErrorPlaceholder) {
+        failedFiles++;
+        failedFileNames.push(file.name);
+      } else {
+        completedFiles++;
+      }
       processedFileCount++;
       completedBytes += fileSizeHint > 0 ? fileSizeHint : result.bytesProcessed;
       totalBytesProcessed += result.bytesProcessed;

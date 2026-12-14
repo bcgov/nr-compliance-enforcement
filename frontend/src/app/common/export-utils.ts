@@ -69,3 +69,41 @@ export const getUniqueFileName = (fileName: string, usedNames: Set<string>): str
   usedNames.add(uniqueName);
   return uniqueName;
 };
+
+// A text file zipped in place of a file that couldn't be generated, named and placed like the file it replaces
+export const toErrorPlaceholderZipFile = (
+  fileName: string,
+  folder: string | undefined,
+  error: unknown,
+  objectUrlsToRevoke: string[],
+): FileWithPresignedUrl => {
+  const errorMessage =
+    `Failed to generate this file\n\n` +
+    `Filename: ${fileName}\n` +
+    `Error: ${error instanceof Error ? error.message : String(error)}\n` +
+    `Timestamp: ${new Date().toISOString()}\n`;
+
+  const blob = new Blob([errorMessage], { type: "text/plain;charset=utf-8;" });
+  return {
+    ...toZipFile(blob, `ERROR_${fileName}.txt`, folder, objectUrlsToRevoke),
+    isErrorPlaceholder: true,
+  };
+};
+
+// Requests a PDF export as a file for bulkDownload. If it fails, an error placeholder is returned in its place so
+// the rest of the export can carry on
+export const requestPdfZipFile = async (
+  path: string,
+  params: object,
+  fileName: string,
+  folder: string | undefined,
+  objectUrlsToRevoke: string[],
+): Promise<FileWithPresignedUrl> => {
+  try {
+    const data = await requestPdf(path, params);
+    return toZipFile(toPdfBlob(data), fileName, folder, objectUrlsToRevoke);
+  } catch (error) {
+    console.error(`Failed to generate ${fileName}:`, error);
+    return toErrorPlaceholderZipFile(fileName, folder, error, objectUrlsToRevoke);
+  }
+};

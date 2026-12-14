@@ -9,9 +9,9 @@ import {
   downloadPdf,
   getUniqueFileName,
   requestPdf,
+  requestPdfZipFile,
   toCsvBlob,
   toFileNamePart,
-  toPdfBlob,
   toZipFile,
 } from "@/app/common/export-utils";
 import {
@@ -89,8 +89,7 @@ const buildContraventionsAndPartiesFiles = async (
         sections,
         reportName,
       );
-      const data = await requestPdf("export-investigation", params);
-      return toZipFile(toPdfBlob(data), params.fileName, folder, objectUrlsToRevoke);
+      return requestPdfZipFile("export-investigation", params, params.fileName, folder, objectUrlsToRevoke);
     }),
   );
 };
@@ -108,8 +107,7 @@ const buildPartyProfileFiles = async (context: InvestigationExportContext): Prom
 
   return Promise.all(
     requests.map(async ({ params, fileName }) => {
-      const data = await requestPdf("export-party", params);
-      return toZipFile(toPdfBlob(data), fileName, folder, objectUrlsToRevoke);
+      return requestPdfZipFile("export-party", params, fileName, folder, objectUrlsToRevoke);
     }),
   );
 };
@@ -138,8 +136,7 @@ const buildTaskFiles = async (context: InvestigationExportContext): Promise<File
         task.taskNumber ?? 0,
         attachments,
       );
-      const data = await requestPdf("export-task", exportTaskInput);
-      return toZipFile(toPdfBlob(data), exportTaskInput.fileName, folder, objectUrlsToRevoke);
+      return requestPdfZipFile("export-task", exportTaskInput, exportTaskInput.fileName, folder, objectUrlsToRevoke);
     }),
   );
 
@@ -159,9 +156,7 @@ const buildContinuationReportFile = async (context: InvestigationExportContext):
   const { investigationGuid, objectUrlsToRevoke } = context;
 
   const params = generateExportContinuationReportParams(investigationGuid);
-  const data = await requestPdf("export-continuation-report", params);
-
-  return toZipFile(toPdfBlob(data), params.fileName, undefined, objectUrlsToRevoke);
+  return requestPdfZipFile("export-continuation-report", params, params.fileName, undefined, objectUrlsToRevoke);
 };
 
 const buildExhibitsLedgerFile = async (context: InvestigationExportContext): Promise<FileWithPresignedUrl> => {
