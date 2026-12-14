@@ -78,7 +78,7 @@ export interface BulkDownloadProgressEvent {
   overallPercent: number;
   fileName: string;
   retryAttempt?: number;
-  phase: "downloading" | "compressing" | "finalizing";
+  phase: "generating" | "downloading" | "compressing" | "finalizing";
 }
 
 export type BulkDownloadProgressCallback = (event: BulkDownloadProgressEvent) => void;
@@ -641,7 +641,8 @@ async function addErrorPlaceholder(
       `Retry Attempts: ${CONFIG.MAX_RETRIES}\n\n`;
 
     const folderPrefix = file.folder ? `${file.folder}/` : "";
-    const errorPath = `ERROR_${folderPrefix}${file.name}.txt`;
+    // Kept in the same folder as the file it replaces, matching the export's generated-file placeholders
+    const errorPath = `${folderPrefix}ERROR_${file.name}.txt`;
     await zipWriter.add(errorPath, new zip.TextReader(errorMessage), { level: 0 });
   } catch (placeholderError) {
     console.error(`Could not add error placeholder:`, placeholderError);

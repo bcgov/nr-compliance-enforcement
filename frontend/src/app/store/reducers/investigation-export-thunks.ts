@@ -82,6 +82,44 @@ const toAttachmentsUnavailableNote = (
     objectUrlsToRevoke,
   );
 
+// Number of documents the export generates before zipping, for the progress toast
+const countDocumentsToGenerate = (
+  sections: InvestigationExportSection[],
+  partyCount: number,
+  taskCount: number,
+): number => {
+  let count = 0;
+  if (sections.includes("contraventionsAndParties")) {
+    count += 2;
+  }
+  if (sections.includes("partyProfiles")) {
+    count += partyCount;
+  }
+  if (sections.includes("tasks")) {
+    count += taskCount;
+  }
+  if (sections.includes("continuationReport")) {
+    count += 1;
+  }
+  if (sections.includes("exhibits")) {
+    count += 1;
+  }
+  return count;
+};
+
+// Requests one of the export's PDFs and reports it to the progress toast once it's done or replaced by a placeholder
+const generateExportPdf = async (
+  context: InvestigationExportContext,
+  path: string,
+  params: object,
+  fileName: string,
+  folder: string | undefined,
+): Promise<FileWithPresignedUrl> => {
+  const file = await requestPdfZipFile(path, params, fileName, folder, context.objectUrlsToRevoke);
+  context.onDocumentGenerated();
+  return file;
+};
+
 interface InvestigationExportContext {
   investigationGuid: string;
   investigationName: string | null | undefined;
@@ -94,6 +132,8 @@ interface InvestigationExportContext {
   taskCategories: CodeTableOption[];
   taskStatuses: CodeTableOption[];
   objectUrlsToRevoke: string[];
+  // Called as each document finishes generating, for the progress toast
+  onDocumentGenerated: () => void;
 }
 
 const buildAttachmentFiles = (
@@ -132,7 +172,7 @@ const buildAttachmentFiles = (
 const buildContraventionsAndPartiesFiles = async (
   context: InvestigationExportContext,
 ): Promise<FileWithPresignedUrl[]> => {
-  const { investigationGuid, investigationName, objectUrlsToRevoke } = context;
+  const { investigationGuid, investigationName } = context;
   const folder = "Contraventions and Parties";
 
   // Exported separately rather than as one report with both sections
@@ -149,13 +189,13 @@ const buildContraventionsAndPartiesFiles = async (
         sections,
         reportName,
       );
-      return requestPdfZipFile("export-investigation", params, params.fileName, folder, objectUrlsToRevoke);
+      return generateExportPdf(context, "export-investigation", params, params.fileName, folder);
     }),
   );
 };
 
 const buildPartyProfileFiles = async (context: InvestigationExportContext): Promise<FileWithPresignedUrl[]> => {
-  const { investigationGuid, parties, objectUrlsToRevoke } = context;
+  const { investigationGuid, parties } = context;
   const folder = "Party Profiles";
 
   // Names are settled before the requests run so duplicates are numbered in party order
@@ -166,7 +206,7 @@ const buildPartyProfileFiles = async (context: InvestigationExportContext): Prom
   });
 
   return mapWithLimit(requests, PDF_REQUEST_CONCURRENCY, ({ params, fileName }) =>
-    requestPdfZipFile("export-party", params, fileName, folder, objectUrlsToRevoke),
+    generateExportPdf(context, "export-party", params, fileName, folder),
   );
 };
 
@@ -194,7 +234,7 @@ const buildTaskFiles = async (context: InvestigationExportContext): Promise<File
       task.taskNumber ?? 0,
       attachments,
     );
-    return requestPdfZipFile("export-task", exportTaskInput, exportTaskInput.fileName, folder, objectUrlsToRevoke);
+    return generateExportPdf(context, "export-task", exportTaskInput, exportTaskInput.fileName, folder);
   });
 
   const csv = buildTasksLedgerCsv(sortedTasks, taskCategories, taskStatuses, officers);
@@ -224,14 +264,13 @@ const buildTaskFiles = async (context: InvestigationExportContext): Promise<File
 };
 
 const buildContinuationReportFile = async (context: InvestigationExportContext): Promise<FileWithPresignedUrl> => {
-  const { investigationGuid, objectUrlsToRevoke } = context;
+  const params = generateExportContinuationReportParams(context.investigationGuid);
 
-  const params = generateExportContinuationReportParams(investigationGuid);
-  return requestPdfZipFile("export-continuation-report", params, params.fileName, undefined, objectUrlsToRevoke);
+  return generateExportPdf(context, "export-continuation-report", params, params.fileName, undefined);
 };
 
 const buildExhibitsLedgerFile = async (context: InvestigationExportContext): Promise<FileWithPresignedUrl> => {
-  const { investigationGuid, investigationName, tasks, officers, objectUrlsToRevoke } = context;
+  const { investigationGuid, investigationName, tasks, officers, objectUrlsToRevoke, onDocumentGenerated } = context;
 
   // Local date, matching the other files in the export
   const today = format(new Date(), "yyyy-MM-dd");
@@ -247,6 +286,8 @@ const buildExhibitsLedgerFile = async (context: InvestigationExportContext): Pro
     // A placeholder rather than a thrown error, so the files already generated are still exported
     console.error(`Failed to generate ${fileName}:`, error);
     return toErrorPlaceholderZipFile(fileName, undefined, error, objectUrlsToRevoke);
+  } finally {
+    onDocumentGenerated();
   }
 };
 
@@ -286,6 +327,20 @@ export const exportEntireInvestigation =
           ? await fetchExportAttachments(investigationGuid)
           : { allAttachments: [], attachmentsUnavailableReason: null };
 
+      // Reports each generated document, so the toast shows progress before the zip starts
+      const documentCount = countDocumentsToGenerate(sections, parties.length, tasks.length);
+      let documentsGenerated = 0;
+      const onDocumentGenerated = () => {
+        documentsGenerated++;
+        onProgress?.({
+          fileIndex: documentsGenerated - 1,
+          fileCount: documentCount,
+          overallPercent: 0,
+          fileName: "",
+          phase: "generating",
+        });
+      };
+
       const context: InvestigationExportContext = {
         investigationGuid,
         investigationName,
@@ -297,6 +352,7 @@ export const exportEntireInvestigation =
         taskCategories: selectTaskCategory(state),
         taskStatuses: selectTaskStatus(state),
         objectUrlsToRevoke,
+        onDocumentGenerated,
       };
 
       const attachmentsToZip: Attachment[] = [];
