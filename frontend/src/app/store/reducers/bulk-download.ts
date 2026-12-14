@@ -282,6 +282,9 @@ async function getFileSizes(
   }
 }
 
+// Files generated in the browser (PDFs, ledgers, error placeholders) are served from object URLs
+const isInMemoryFile = (file: FileWithPresignedUrl): boolean => file.url.startsWith("blob:");
+
 /**
  * Create ZIP file using zip.js
  */
@@ -367,8 +370,8 @@ async function createZipWithZipJs(
       completedBytes += fileSizeHint > 0 ? fileSizeHint : result.bytesProcessed;
       totalBytesProcessed += result.bytesProcessed;
 
-      // Pause briefly between files to allow memory cleanup
-      if (i + 1 < files.length) {
+      // Pause briefly between files to allow memory cleanup; not needed after a file that was already in memory
+      if (i + 1 < files.length && !isInMemoryFile(file)) {
         await new Promise((resolve) => setTimeout(resolve, CONFIG.MEMORY_CLEANUP_DELAY_MS));
       }
     } catch (error) {
