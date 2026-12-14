@@ -6,12 +6,15 @@ import {
   prepareInvestigationAttachments,
 } from "@/app/common/attachment-utils";
 import {
+  describeError,
   downloadPdf,
   getUniqueFileName,
   mapWithLimit,
   requestPdf,
   requestPdfZipFile,
   toCsvBlob,
+  toErrorNoteZipFile,
+  toErrorPlaceholderZipFile,
   toFileNamePart,
   toZipFile,
 } from "@/app/common/export-utils";
@@ -31,7 +34,9 @@ import {
   bulkDownload,
   BulkDownloadProgressCallback,
   FileWithPresignedUrl,
+  resetBulkDownload,
   selectIsBulkDownloadInProgress,
+  setBulkDownloadInProgress,
 } from "@/app/store/reducers/bulk-download";
 import { selectTaskCategory, selectTaskStatus } from "@/app/store/reducers/code-table-selectors";
 import { selectOfficers } from "@/app/store/reducers/officer";
@@ -48,12 +53,43 @@ import { format } from "date-fns";
 // How many PDFs are requested at once, so a large investigation doesn't flood the document service
 const PDF_REQUEST_CONCURRENCY = 4;
 
+// Fetches the investigation's attachments for the export. A failure is returned rather than thrown, so the
+// sections that use attachments can carry on with a note saying what's missing
+const fetchExportAttachments = async (
+  investigationGuid: string,
+): Promise<{ allAttachments: Attachment[]; attachmentsUnavailableReason: string | null }> => {
+  try {
+    const allAttachments = await fetchAttachmentsWithMetadata(investigationGuid);
+    return { allAttachments, attachmentsUnavailableReason: null };
+  } catch (error) {
+    console.error("Failed to fetch investigation attachments for export:", error);
+    return { allAttachments: [], attachmentsUnavailableReason: describeError(error) };
+  }
+};
+
+// Note zipped into a section's folder when attachment storage couldn't be reached during the export
+const toAttachmentsUnavailableNote = (
+  name: string,
+  folder: string,
+  explanation: string,
+  reason: string,
+  objectUrlsToRevoke: string[],
+): FileWithPresignedUrl =>
+  toErrorNoteZipFile(
+    name,
+    folder,
+    `${explanation}\n\nError: ${reason}\nTimestamp: ${new Date().toISOString()}\n`,
+    objectUrlsToRevoke,
+  );
+
 interface InvestigationExportContext {
   investigationGuid: string;
   investigationName: string | null | undefined;
   tasks: Task[];
   parties: InvestigationParty[];
   allAttachments: Attachment[];
+  // Set when attachment storage couldn't be reached, so the sections that use attachments can say what's missing
+  attachmentsUnavailableReason: string | null;
   officers: AppUser[] | null;
   taskCategories: CodeTableOption[];
   taskStatuses: CodeTableOption[];
@@ -62,15 +98,35 @@ interface InvestigationExportContext {
 
 const buildAttachmentFiles = (
   context: InvestigationExportContext,
-): { attachments: Attachment[]; ledgerFile: FileWithPresignedUrl } => {
-  const { investigationGuid, investigationName, tasks, parties, allAttachments, officers, objectUrlsToRevoke } =
-    context;
+): { attachments: Attachment[]; files: FileWithPresignedUrl[] } => {
+  const {
+    investigationGuid,
+    investigationName,
+    tasks,
+    parties,
+    allAttachments,
+    attachmentsUnavailableReason,
+    officers,
+    objectUrlsToRevoke,
+  } = context;
+  const folder = "Attachments";
+
+  if (attachmentsUnavailableReason !== null) {
+    const note = toAttachmentsUnavailableNote(
+      "Attachments unavailable",
+      folder,
+      "Attachment storage couldn't be reached during this export, so no attachments or attachments ledger are included.",
+      attachmentsUnavailableReason,
+      objectUrlsToRevoke,
+    );
+    return { attachments: [], files: [note] };
+  }
 
   const prepared = prepareInvestigationAttachments(allAttachments, tasks, parties, officers);
-  const result = buildAttachmentsExport(prepared, tasks, investigationName, investigationGuid, "Attachments");
+  const result = buildAttachmentsExport(prepared, tasks, investigationName, investigationGuid, folder);
   objectUrlsToRevoke.push(result.ledgerFile.url);
 
-  return result;
+  return { attachments: result.attachments, files: [result.ledgerFile] };
 };
 
 const buildContraventionsAndPartiesFiles = async (
@@ -124,6 +180,7 @@ const buildTaskFiles = async (context: InvestigationExportContext): Promise<File
     taskCategories,
     taskStatuses,
     objectUrlsToRevoke,
+    attachmentsUnavailableReason,
   } = context;
   const folder = "Tasks";
 
@@ -149,7 +206,21 @@ const buildTaskFiles = async (context: InvestigationExportContext): Promise<File
     objectUrlsToRevoke,
   );
 
-  return [csvFile, ...pdfFiles];
+  // Without attachments the task PDFs can't list them, so say so alongside them
+  const noteFiles =
+    attachmentsUnavailableReason === null
+      ? []
+      : [
+          toAttachmentsUnavailableNote(
+            "Task attachments unavailable",
+            folder,
+            "Attachment storage couldn't be reached during this export, so the task PDFs in this folder don't list their attachments.",
+            attachmentsUnavailableReason,
+            objectUrlsToRevoke,
+          ),
+        ];
+
+  return [csvFile, ...noteFiles, ...pdfFiles];
 };
 
 const buildContinuationReportFile = async (context: InvestigationExportContext): Promise<FileWithPresignedUrl> => {
@@ -162,18 +233,21 @@ const buildContinuationReportFile = async (context: InvestigationExportContext):
 const buildExhibitsLedgerFile = async (context: InvestigationExportContext): Promise<FileWithPresignedUrl> => {
   const { investigationGuid, investigationName, tasks, officers, objectUrlsToRevoke } = context;
 
-  // Every exhibit, in the exhibits tab's default order
-  const exhibits = await fetchAllExhibits({ investigationGuid, sortBy: "exhibitNumber", sortOrder: SORT_TYPES.ASC });
-  const csv = buildExhibitsLedgerCsv(exhibits, tasks, officers);
   // Local date, matching the other files in the export
   const today = format(new Date(), "yyyy-MM-dd");
+  const fileName = `Investigation ${investigationName || investigationGuid} Exhibits ${today}.csv`;
 
-  return toZipFile(
-    toCsvBlob(csv),
-    `Investigation ${investigationName || investigationGuid} Exhibits ${today}.csv`,
-    undefined,
-    objectUrlsToRevoke,
-  );
+  try {
+    // Every exhibit, in the exhibits tab's default order
+    const exhibits = await fetchAllExhibits({ investigationGuid, sortBy: "exhibitNumber", sortOrder: SORT_TYPES.ASC });
+    const csv = buildExhibitsLedgerCsv(exhibits, tasks, officers);
+
+    return toZipFile(toCsvBlob(csv), fileName, undefined, objectUrlsToRevoke);
+  } catch (error) {
+    // A placeholder rather than a thrown error, so the files already generated are still exported
+    console.error(`Failed to generate ${fileName}:`, error);
+    return toErrorPlaceholderZipFile(fileName, undefined, error, objectUrlsToRevoke);
+  }
 };
 
 //--
@@ -195,6 +269,10 @@ export const exportEntireInvestigation =
       return;
     }
 
+    // Reserved for the whole export, not only the zip, so no other download can start while the PDFs generate,
+    // even if the user leaves the investigation and comes back
+    dispatch(setBulkDownloadInProgress({ isInProgress: true, downloadId: investigationGuid }));
+
     const objectUrlsToRevoke: string[] = [];
 
     try {
@@ -203,8 +281,10 @@ export const exportEntireInvestigation =
       const includeTasks = sections.includes("tasks");
 
       // Attachments are fetched once and shared by the attachments and tasks sections
-      const allAttachments =
-        includeAttachments || includeTasks ? await fetchAttachmentsWithMetadata(investigationGuid) : [];
+      const { allAttachments, attachmentsUnavailableReason } =
+        includeAttachments || includeTasks
+          ? await fetchExportAttachments(investigationGuid)
+          : { allAttachments: [], attachmentsUnavailableReason: null };
 
       const context: InvestigationExportContext = {
         investigationGuid,
@@ -212,6 +292,7 @@ export const exportEntireInvestigation =
         tasks,
         parties,
         allAttachments,
+        attachmentsUnavailableReason,
         officers: selectOfficers(state),
         taskCategories: selectTaskCategory(state),
         taskStatuses: selectTaskStatus(state),
@@ -222,9 +303,9 @@ export const exportEntireInvestigation =
       const files: FileWithPresignedUrl[] = [];
 
       if (includeAttachments) {
-        const { attachments, ledgerFile } = buildAttachmentFiles(context);
+        const { attachments, files: attachmentFiles } = buildAttachmentFiles(context);
         attachmentsToZip.push(...attachments);
-        files.push(ledgerFile);
+        files.push(...attachmentFiles);
       }
       if (sections.includes("contraventionsAndParties")) {
         files.push(...(await buildContraventionsAndPartiesFiles(context)));
@@ -252,10 +333,13 @@ export const exportEntireInvestigation =
           files,
           onProgress,
           AttachmentEnum.TASK_ATTACHMENT,
+          true,
         ),
       );
     } finally {
       objectUrlsToRevoke.forEach((url) => URL.revokeObjectURL(url));
+      // bulkDownload also clears this when the zip finishes; this covers a failure before the zip starts
+      dispatch(resetBulkDownload());
     }
   };
 

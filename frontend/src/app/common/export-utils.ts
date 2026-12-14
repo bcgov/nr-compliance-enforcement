@@ -70,6 +70,24 @@ export const getUniqueFileName = (fileName: string, usedNames: Set<string>): str
   return uniqueName;
 };
 
+// Error text for a note or placeholder
+export const describeError = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+
+// A text note zipped into the export to explain something that's missing. Named with an ERROR_ prefix, like
+// bulkDownload's placeholders, and counted as failed in the download summary
+export const toErrorNoteZipFile = (
+  name: string,
+  folder: string | undefined,
+  note: string,
+  objectUrlsToRevoke: string[],
+): FileWithPresignedUrl => {
+  const blob = new Blob([note], { type: "text/plain;charset=utf-8;" });
+  return {
+    ...toZipFile(blob, `ERROR_${name}.txt`, folder, objectUrlsToRevoke),
+    isErrorPlaceholder: true,
+  };
+};
+
 // A text file zipped in place of a file that couldn't be generated, named and placed like the file it replaces
 export const toErrorPlaceholderZipFile = (
   fileName: string,
@@ -80,14 +98,10 @@ export const toErrorPlaceholderZipFile = (
   const errorMessage =
     `Failed to generate this file\n\n` +
     `Filename: ${fileName}\n` +
-    `Error: ${error instanceof Error ? error.message : String(error)}\n` +
+    `Error: ${describeError(error)}\n` +
     `Timestamp: ${new Date().toISOString()}\n`;
 
-  const blob = new Blob([errorMessage], { type: "text/plain;charset=utf-8;" });
-  return {
-    ...toZipFile(blob, `ERROR_${fileName}.txt`, folder, objectUrlsToRevoke),
-    isErrorPlaceholder: true,
-  };
+  return toErrorNoteZipFile(fileName, folder, errorMessage, objectUrlsToRevoke);
 };
 
 // Requests a PDF export as a file for bulkDownload. If it fails, an error placeholder is returned in its place so

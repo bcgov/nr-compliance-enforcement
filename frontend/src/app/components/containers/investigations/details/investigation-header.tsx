@@ -63,8 +63,6 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
   const [showAssignModal, setShowAssignModal] = useState(false);
 
   const [showExportModal, setShowExportModal] = useState(false);
-  // Covers generating the PDFs as well as the download, so a second export can't start before the zip begins
-  const [isExporting, setIsExporting] = useState(false);
   // Only checked while the export modal is open
   const exportAvailability = useInvestigationExportAvailability(investigation, showExportModal);
   const currentDownload = useAppSelector(selectCurrentDownload);
@@ -105,9 +103,8 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
   const handleCloseExportModal = () => setShowExportModal(false);
 
   const handleExport = async (sections: InvestigationExportSection[]) => {
-    if (!investigation?.investigationGuid || isExporting) return;
+    if (!investigation?.investigationGuid || isDownloadInProgress) return;
 
-    setIsExporting(true);
     let toastId: ReturnType<typeof ToggleInformation> | undefined;
     try {
       toastId = ToggleInformation("Download in progress, do not close the NatSuite application.", {
@@ -135,7 +132,6 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
       ToggleError("Download failed. Please try again.");
     } finally {
       if (toastId !== undefined) DismissToast(toastId);
-      setIsExporting(false);
     }
   };
 
@@ -280,7 +276,7 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
                       as="button"
                       id="export-investigation-button"
                       onClick={handleOpenExportModal}
-                      disabled={isExporting || isDownloadInProgress}
+                      disabled={isDownloadInProgress}
                     >
                       <i className="bi bi-download"></i>
                       <span>Export investigation</span>
@@ -336,7 +332,7 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
                       as="button"
                       id="export-investigation-button"
                       onClick={handleOpenExportModal}
-                      disabled={isExporting || isDownloadInProgress}
+                      disabled={isDownloadInProgress}
                     >
                       <i className="bi bi-download"></i>
                       <span>Export investigation</span>

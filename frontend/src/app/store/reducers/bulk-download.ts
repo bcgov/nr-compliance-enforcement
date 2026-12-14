@@ -107,12 +107,14 @@ export const bulkDownload =
     additionalFiles?: FileWithPresignedUrl[],
     onProgress?: BulkDownloadProgressCallback,
     attachmentType?: AttachmentEnum,
+    // Set when the caller already marked this download as in progress, e.g. while it generated the files to include
+    isAlreadyReserved = false,
   ): AppThunk<Promise<void>> =>
   async (dispatch, getState) => {
     const isBulkDownloadInProgress = selectIsBulkDownloadInProgress(getState());
 
     // Prevent concurrent downloads
-    if (isBulkDownloadInProgress) {
+    if (isBulkDownloadInProgress && !isAlreadyReserved) {
       ToggleError("A download is already in progress. Please wait.");
       return;
     }
@@ -658,7 +660,7 @@ function showCompletionSummary(
 
     ToggleWarning(
       `Downloaded ${completedFiles} of ${totalFiles} files. ` +
-        `${failedFiles} failed after ${CONFIG.MAX_RETRIES} retry attempts.`,
+        `${failedFiles} files could not be included. See the ERROR files in the zip.`,
       { autoClose: false },
     );
   } else {

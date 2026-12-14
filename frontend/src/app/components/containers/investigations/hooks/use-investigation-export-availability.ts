@@ -45,7 +45,6 @@ export const useInvestigationExportAvailability = (
     pageSize: 1,
     enabled: isEnabled && comsAccess.isSuccess,
     staleTime: 0,
-    retry: false,
   });
 
   // Same query and key as the continuation tab, so the two share a cache

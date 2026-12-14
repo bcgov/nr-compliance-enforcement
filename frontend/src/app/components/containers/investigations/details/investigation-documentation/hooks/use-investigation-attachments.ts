@@ -26,7 +26,6 @@ interface UseInvestigationAttachmentsParams {
   enabled?: boolean;
   taskId?: string;
   staleTime?: number;
-  retry?: boolean;
 }
 
 export interface InvestigationAttachmentsResult {
@@ -68,7 +67,6 @@ export const useInvestigationAttachments = (
     enabled = true,
     taskId,
     staleTime = 5 * 60 * 1000, // 5 minutes
-    retry,
   } = params;
 
   const officers = useAppSelector(selectOfficers);
@@ -79,7 +77,6 @@ export const useInvestigationAttachments = (
     enabled: enabled && !!investigationIdentifier,
     staleTime,
     gcTime: 10 * 60 * 1000, // 10 minutes
-    ...(retry === undefined ? {} : { retry }),
   });
 
   const queryClient = useQueryClient();
