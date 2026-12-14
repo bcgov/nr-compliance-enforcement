@@ -18,11 +18,11 @@ import { FEATURE_TYPES } from "@/app/constants/feature-flag-types";
 import { MANAGE_INVESTIGATION_COLLABORATORS } from "@/app/types/modal/modal-types";
 import { useModalDirtyWarning } from "@/app/hooks/use-unsaved-changes-warning";
 import { selectCurrentDownload } from "@/app/store/reducers/bulk-download";
-import { exportEntireInvestigation } from "@/app/store/reducers/documents-thunks";
 import { createDownloadProgressHandler } from "@/app/common/attachment-download-helper";
 import { ExportInvestigationModal } from "@/app/components/modal/instances/export-investigation-modal";
 import { InvestigationExportSection } from "@/app/types/exports/investigation-export-section";
 import { useInvestigationExportAvailability } from "@/app/components/containers/investigations/hooks/use-investigation-export-availability";
+import { exportEntireInvestigation } from "@/app/store/reducers/investigation-export-thunks";
 
 const UPDATE_INVESTIGATION = gql`
   mutation UpdateInvestigation($investigationGuid: String!, $input: UpdateInvestigationInput!) {
