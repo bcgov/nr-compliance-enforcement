@@ -1,4 +1,5 @@
 import { Exhibit, ExhibitFilters, Task } from "@/generated/graphql";
+import { format } from "date-fns";
 import { formatPhoneNumber } from "react-phone-number-input";
 import { graphqlRequest } from "@/app/graphql/client";
 import { getPropertyTypeLabel } from "@/app/types/app/investigation/exhibits";
@@ -57,7 +58,8 @@ export const buildAttachmentsExport = (
   const csv = [headers.join(","), ...rows].join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const csvUrl = URL.createObjectURL(blob);
-  const today = new Date().toISOString().split("T")[0];
+  // Local date, matching the other files in the export
+  const today = format(new Date(), "yyyy-MM-dd");
   const ledgerFolder = joinFolders(rootFolder);
   const ledgerFile: FileWithPresignedUrl = {
     id: undefined,

@@ -165,7 +165,8 @@ const buildExhibitsLedgerFile = async (context: InvestigationExportContext): Pro
   // Every exhibit, in the exhibits tab's default order
   const exhibits = await fetchAllExhibits({ investigationGuid, sortBy: "exhibitNumber", sortOrder: SORT_TYPES.ASC });
   const csv = buildExhibitsLedgerCsv(exhibits, tasks, officers);
-  const today = new Date().toISOString().split("T")[0];
+  // Local date, matching the other files in the export
+  const today = format(new Date(), "yyyy-MM-dd");
 
   return toZipFile(
     toCsvBlob(csv),
