@@ -382,6 +382,8 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
         onHide={handleCloseExportModal}
         onExport={handleExport}
         availableSections={exportAvailability.availableSections}
+        uncheckedSections={exportAvailability.uncheckedSections}
+        isComsAccessError={exportAvailability.isComsAccessError}
         isLoading={exportAvailability.isLoading}
       />
     </>

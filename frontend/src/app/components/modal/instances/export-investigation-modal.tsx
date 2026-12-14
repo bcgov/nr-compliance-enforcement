@@ -1,6 +1,8 @@
 import { FC, useState } from "react";
 import { Button, Form, Modal } from "react-bootstrap";
 import { InvestigationExportSection } from "@/app/types/exports/investigation-export-section";
+import { ComsAccessWarning } from "@/app/components/common/coms-access-warning";
+import notificationInvalid from "@assets/images/notification-invalid.png";
 
 const EXPORT_SECTION_OPTIONS: Array<{ value: InvestigationExportSection; label: string }> = [
   { value: "attachments", label: "Attachments" },
@@ -16,6 +18,8 @@ interface ExportInvestigationModalProps {
   onHide: () => void;
   onExport: (sections: InvestigationExportSection[]) => void;
   availableSections: InvestigationExportSection[];
+  uncheckedSections: InvestigationExportSection[];
+  isComsAccessError: boolean;
   isLoading: boolean;
 }
 
@@ -24,6 +28,8 @@ export const ExportInvestigationModal: FC<ExportInvestigationModalProps> = ({
   onHide,
   onExport,
   availableSections,
+  uncheckedSections,
+  isComsAccessError,
   isLoading,
 }) => {
   // Tracks what the user has unticked, so every available section starts selected, including any that become
@@ -32,6 +38,10 @@ export const ExportInvestigationModal: FC<ExportInvestigationModalProps> = ({
 
   const selectedSections = EXPORT_SECTION_OPTIONS.map((option) => option.value).filter(
     (section) => availableSections.includes(section) && !deselectedSections.includes(section),
+  );
+
+  const uncheckedLabels = EXPORT_SECTION_OPTIONS.filter((option) => uncheckedSections.includes(option.value)).map(
+    (option) => option.label,
   );
 
   const handleHide = () => {
@@ -61,6 +71,21 @@ export const ExportInvestigationModal: FC<ExportInvestigationModalProps> = ({
         <Modal.Title>Export investigation</Modal.Title>
       </Modal.Header>
       <Modal.Body>
+        {isComsAccessError && <ComsAccessWarning />}
+        {uncheckedLabels.length > 0 && (
+          <div
+            id="export-investigation-unchecked-warning"
+            className="comp-complaint-error"
+          >
+            <img
+              src={notificationInvalid}
+              alt="error"
+              className="filter-image-spacing"
+            />{" "}
+            Unable to check {uncheckedLabels.join(", ")}. These can't be included in this export. If this persists,
+            please contact an administrator.
+          </div>
+        )}
         <Form>
           {EXPORT_SECTION_OPTIONS.map(({ value, label }) => (
             <Form.Check
@@ -89,7 +114,7 @@ export const ExportInvestigationModal: FC<ExportInvestigationModalProps> = ({
           onClick={handleExport}
           disabled={isLoading || selectedSections.length === 0}
         >
-          Export
+          {isLoading ? "Checking..." : "Export"}
         </Button>
       </Modal.Footer>
     </Modal>

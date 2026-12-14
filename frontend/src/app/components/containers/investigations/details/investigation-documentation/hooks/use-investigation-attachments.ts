@@ -25,6 +25,8 @@ interface UseInvestigationAttachmentsParams {
   pageSize: number;
   enabled?: boolean;
   taskId?: string;
+  staleTime?: number;
+  retry?: boolean;
 }
 
 export interface InvestigationAttachmentsResult {
@@ -33,6 +35,7 @@ export interface InvestigationAttachmentsResult {
   allAttachments: Attachment[];
   totalCount: number;
   isLoading: boolean;
+  isFetching: boolean;
   isError: boolean;
   error: Error | null;
 }
@@ -64,6 +67,8 @@ export const useInvestigationAttachments = (
     pageSize,
     enabled = true,
     taskId,
+    staleTime = 5 * 60 * 1000, // 5 minutes
+    retry,
   } = params;
 
   const officers = useAppSelector(selectOfficers);
@@ -72,8 +77,9 @@ export const useInvestigationAttachments = (
     queryKey: ["investigation-attachments-all", investigationIdentifier, taskId],
     queryFn: () => fetchAttachmentsWithMetadata(investigationIdentifier, taskId, undefined, true),
     enabled: enabled && !!investigationIdentifier,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime,
     gcTime: 10 * 60 * 1000, // 10 minutes
+    ...(retry === undefined ? {} : { retry }),
   });
 
   const queryClient = useQueryClient();
@@ -212,6 +218,7 @@ export const useInvestigationAttachments = (
     allAttachments: query.data ?? [],
     totalCount: attachmentResults.totalCount,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     error: query.error,
   };
