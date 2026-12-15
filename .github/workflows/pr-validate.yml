@@ -1,5 +1,8 @@
 name: PR Validate
 
+permissions:
+  pull-requests: write
+
 on:
   pull_request:
     types: [edited, opened, synchronize, reopened, ready_for_review]
@@ -7,9 +10,6 @@ on:
 concurrency:
   group: ${{ github.workflow }}-edit-${{ github.event.number }}
   cancel-in-progress: true
-
-permissions: {}
-
 jobs:
   get-deployment-number:
     name: Get Deployment
@@ -46,39 +46,22 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       contents: read
-      # write (not read) so the deployment links below can be
-      # appended to the PR description, as before.
       pull-requests: write
     steps:
       - uses: bcgov/actions/pr-validate@985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
         with:
           markdown: |
-            ---
-
-            Thanks for the PR!
-
-            Deployments, as required, will be available below:
             - [Frontend](https://f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite-frontend.apps.emerald.devops.gov.bc.ca)
             - [GitOps App](https://gitops-shared.apps.emerald.devops.gov.bc.ca/applications/f208ae-tools/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite)
-            - [GitOps E2E Logs](https://gitops-shared.apps.emerald.devops.gov.bc.ca/applications/f208ae-tools/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite?resource=&node=batch/Job/f208ae-dev/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-e2e-playwright/0&tab=logs)
+            - [GitOps E2E Logs](https://gitops-shared.apps.emerald.devops.gov.bc.ca/applications/f208ae-tools/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite?resource=&node=batch/Job/f208ae-dev/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-e2e-playwright/0&tab=logs) 
             - [E2E Reports](https://f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite-e2e.apps.emerald.devops.gov.bc.ca/playwright/)
             - [Developer Branch for Infrastructure Changes](https://github.com/bcgov-c/tenant-gitops-f208ae/tree/dev-${{ needs.get-deployment-number.outputs.deployment-number }}-${{ needs.get-pr-creation-timestamp.outputs.pr-creation-timestamp }})
 
-            Please create PRs in draft mode.  Mark as ready to enable:
-            - [Analysis Workflow](https://github.com/${{ github.repository }}/actions/workflows/analysis.yml)
-
-            After merge, new images are deployed in:
-            - [Merge Workflow](https://github.com/${{ github.repository }}/actions/workflows/merge-main.yaml)
-
   results:
     name: Validate Results
-    needs: [validate]
     if: always()
-    runs-on: ubuntu-slim
-    timeout-minutes: 1
-    permissions:
-      actions: read
-      checks: read
+    needs: [validate]
+    runs-on: ubuntu-22.04
     steps:
       - uses: bcgov/actions/workflow-results@985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
         with:
