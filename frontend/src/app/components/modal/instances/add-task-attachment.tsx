@@ -1,5 +1,5 @@
 import { useAppDispatch, useAppSelector } from "@/app/hooks/hooks";
-import { selectModalData } from "@/app/store/reducers/app";
+import { appUserGuid, selectModalData } from "@/app/store/reducers/app";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
 import { Alert, Modal } from "react-bootstrap";
 import { useForm, useStore } from "@tanstack/react-form";
@@ -13,6 +13,7 @@ import {
   getDisplayFilename,
   handlePersistAttachments,
   Attachment,
+  buildUploadedByMeta,
   MAX_ATTACHMENT_PREVIEWS,
 } from "@/app/common/attachment-utils";
 import { uploadAttachmentsWithProgress } from "@/app/common/attachment-upload-helper";
@@ -62,6 +63,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
   // Hooks
   const dispatch = useAppDispatch();
   const modalData = useAppSelector(selectModalData);
+  const currentAppUserGuid = useAppSelector(appUserGuid);
   const userAgency = getUserAgency();
   const officerSelector = useMemo(() => selectOfficerListByAgencyCode(userAgency), [userAgency]);
   const assignableOfficers = useAppSelector(officerSelector);
@@ -314,6 +316,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       toastId,
       buildExtendedMeta: (_file: File, i: number) => ({
         ...buildExtendedMeta(value),
+        ...buildUploadedByMeta(currentAppUserGuid),
         "sequence-number": fileSequences[i],
       }),
     });
@@ -347,6 +350,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
     dispatch(
       updateAttachmentMetadata(attachment.id, {
         ...buildExtendedMeta(value),
+        ...buildUploadedByMeta(attachment?.uploadedBy),
         "sequence-number": attachment?.sequenceNumber ?? "",
       }),
     ).then(() => {
@@ -378,6 +382,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       toastId,
       buildExtendedMeta: () => ({
         ...buildExtendedMeta(value),
+        ...buildUploadedByMeta(currentAppUserGuid),
         "sequence-number": attachment?.sequenceNumber ?? "",
       }),
     });

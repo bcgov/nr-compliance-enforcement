@@ -2,6 +2,7 @@ import { forwardRef, useEffect, useImperativeHandle, useState, useCallback, useR
 import { Alert, Button } from "react-bootstrap";
 import {
   Attachment,
+  buildUploadedByMeta,
   fetchAttachmentsWithMetadata,
   getDisplayFilename,
   handlePersistAttachments,
@@ -16,7 +17,8 @@ import {
   computeSequenceNumbers,
   EnforcementActionAttachmentFieldValues,
 } from "@/app/common/enforcement-action-attachment-utils";
-import { useAppDispatch } from "@/app/hooks/hooks";
+import { useAppDispatch, useAppSelector } from "@/app/hooks/hooks";
+import { appUserGuid } from "@/app/store/reducers/app";
 import { updateAttachmentMetadata } from "@/app/store/reducers/attachments";
 import { COMSObject } from "@/app/types/coms/object";
 import { useAttachmentStaging } from "@/app/hooks/use-attachment-staging";
@@ -84,6 +86,7 @@ export const EnforcementActionAttachmentSection = forwardRef<
     ref,
   ) => {
     const dispatch = useAppDispatch();
+    const currentAppUserGuid = useAppSelector(appUserGuid);
 
     const [filesToAdd, setFilesToAdd] = useState<File[]>([]);
     const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
@@ -246,7 +249,13 @@ export const EnforcementActionAttachmentSection = forwardRef<
         if (toSync.length > 0) {
           await Promise.all(
             toSync.map((a) =>
-              dispatch(updateAttachmentMetadata(a.id, { ...meta, "sequence-number": a.sequenceNumber ?? "" }, true)),
+              dispatch(
+                updateAttachmentMetadata(
+                  a.id,
+                  { ...meta, ...buildUploadedByMeta(a.uploadedBy), "sequence-number": a.sequenceNumber ?? "" },
+                  true,
+                ),
+              ),
             ),
           );
         }
@@ -277,7 +286,11 @@ export const EnforcementActionAttachmentSection = forwardRef<
             subIdentifier: enforcementActionId,
             attachmentType: AttachmentEnum.ENFORCEMENT_ACTION_ATTACHMENT,
             toastId,
-            buildExtendedMeta: (_file, i) => ({ ...meta, "sequence-number": sequences[i] }),
+            buildExtendedMeta: (_file, i) => ({
+              ...meta,
+              ...buildUploadedByMeta(currentAppUserGuid),
+              "sequence-number": sequences[i],
+            }),
           });
           DismissToast(toastId);
         }

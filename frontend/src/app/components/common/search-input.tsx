@@ -200,7 +200,7 @@ const SearchInput: FC<Props> = ({
     >
       <TooltipContent
         title="Attachments searchable fields:"
-        items={["File type", "ID", "Description", "Title", "Taken by", "Location", "File name"]}
+        items={["File type", "ID", "Description", "Title", "Taken by", "Uploaded by", "Location", "File name"]}
       />
     </Tooltip>
   );
