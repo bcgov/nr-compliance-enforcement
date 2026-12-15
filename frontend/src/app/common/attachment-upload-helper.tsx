@@ -116,6 +116,38 @@ export const uploadAttachmentsWithProgress = async ({
   return failedFiles;
 };
 
+interface UploadToSharedPartyParams {
+  dispatch: any;
+  files: File[];
+  sharedPartyGuid?: string;
+  toastId: Id;
+}
+
+// Attachments live only in COMS, so a copy is uploaded against the shared party as well. This
+// sits outside the party save — a failure here leaves the investigation attachment intact and
+// is reported separately.
+export const uploadToSharedParty = async ({
+  dispatch,
+  files,
+  sharedPartyGuid,
+  toastId,
+}: UploadToSharedPartyParams): Promise<void> => {
+  if (!sharedPartyGuid) return;
+
+  const failedSharedFiles = await uploadAttachmentsWithProgress({
+    dispatch,
+    files,
+    identifier: sharedPartyGuid,
+    subIdentifier: undefined,
+    attachmentType: AttachmentEnum.PARTY_ATTACHMENT,
+    toastId,
+  });
+
+  if (failedSharedFiles.length > 0) {
+    ToggleError(`Saved to the investigation, but could not sync to the shared party: ${failedSharedFiles.join(", ")}`);
+  }
+};
+
 interface CopyInvestigationPartyAttachmentsParams {
   dispatch: any;
   investigationGuid: string;

@@ -16,7 +16,7 @@ import {
   buildUploadedByMeta,
   MAX_ATTACHMENT_PREVIEWS,
 } from "@/app/common/attachment-utils";
-import { uploadAttachmentsWithProgress } from "@/app/common/attachment-upload-helper";
+import { uploadAttachmentsWithProgress, uploadToSharedParty } from "@/app/common/attachment-upload-helper";
 import AttachmentEnum from "@/app/constants/attachment-enum";
 import { attachmentUploadComplete$ } from "@/app/types/events/attachment-events";
 import format from "date-fns/format";
@@ -44,6 +44,7 @@ import Option from "@/app/types/app/option";
 import { selectCodeTable } from "@/app/store/reducers/code-table";
 import { CODE_TABLE_TYPES } from "@/app/constants/code-table-types";
 import { ModalFooter } from "@/app/components/modal/modal-footer";
+import { Id } from "react-toastify";
 
 const UPDATE_INVESTIGATION_TIMESTAMP = gql`
   mutation UpdateInvestigationTimestamp($investigationGuid: String!) {
@@ -51,6 +52,20 @@ const UPDATE_INVESTIGATION_TIMESTAMP = gql`
       investigationGuid
       updatedTimestamp
     }
+  }
+`;
+
+const ADD_INVESTIGATION_PARTY_IMAGE_HISTORY = gql`
+  mutation AddInvestigationPartyImageHistory(
+    $investigationGuid: String!
+    $partyIdentifier: String!
+    $images: [ImageUpdateInput!]!
+  ) {
+    addInvestigationPartyImageHistory(
+      investigationGuid: $investigationGuid
+      partyIdentifier: $partyIdentifier
+      images: $images
+    )
   }
 `;
 
@@ -125,6 +140,12 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
   const updateInvestigationTimestampMutation = useGraphQLMutation(UPDATE_INVESTIGATION_TIMESTAMP, {
     onError: () => {
       ToggleError("Failed to update investigation timestamp");
+    },
+  });
+
+  const addPartyImageHistoryMutation = useGraphQLMutation(ADD_INVESTIGATION_PARTY_IMAGE_HISTORY, {
+    onError: () => {
+      ToggleError("Failed to update party history");
     },
   });
 
@@ -317,7 +338,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       return existingSequence ?? String(baseSequence + i + 1).padStart(4, "0");
     });
 
-    await uploadAttachmentsWithProgress({
+    const failedFiles = await uploadAttachmentsWithProgress({
       dispatch,
       files,
       identifier: investigationIdentifier,
@@ -331,8 +352,49 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       }),
     });
 
+    // only files that made it onto the task are also uploaded to the party
+    const uploadedTaskFiles = files.filter((file) => !failedFiles.includes(file.name));
+    const uploadedPartyFiles =
+      value.uploadToParty && value.partyIdentifier && uploadedTaskFiles.length > 0
+        ? await uploadToSelectedParty(uploadedTaskFiles, value.partyIdentifier, toastId)
+        : [];
+
     DismissToast(toastId);
     attachmentUploadComplete$.next(taskIdentifier);
+
+    if (uploadedPartyFiles.length > 0) {
+      await addPartyImageHistoryMutation.mutateAsync({
+        investigationGuid: investigationIdentifier,
+        partyIdentifier: value.partyIdentifier,
+        images: uploadedPartyFiles.map((file) => ({ fileName: getDisplayFilename(file.name), verb: "ADDED" })),
+      });
+    }
+  };
+
+  // Uploads the files to the selected investigation party, then copies them to the shared party if it is published.
+  // Returns the files that made it onto the investigation party.
+  const uploadToSelectedParty = async (files: File[], partyIdentifier: string, toastId: Id): Promise<File[]> => {
+    const failedPartyFiles = await uploadAttachmentsWithProgress({
+      dispatch,
+      files,
+      identifier: investigationIdentifier,
+      subIdentifier: partyIdentifier,
+      attachmentType: AttachmentEnum.INVESTIGATION_PARTY_ATTACHMENT,
+      toastId,
+    });
+
+    const uploadedPartyFiles = files.filter((file) => !failedPartyFiles.includes(file.name));
+    if (uploadedPartyFiles.length === 0) return [];
+
+    const selectedParty = (parties as InvestigationParty[]).find((party) => party.partyIdentifier === partyIdentifier);
+    await uploadToSharedParty({
+      dispatch,
+      files: uploadedPartyFiles,
+      sharedPartyGuid: selectedParty?.partyReference ?? undefined,
+      toastId,
+    });
+
+    return uploadedPartyFiles;
   };
 
   // function to delete a single object from a task
@@ -754,8 +816,8 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
                         <span>
                           <strong>Shared with party profile</strong>
                           <p className="mb-0">
-                            This photo will also be added to the selected party's profile, where it is visible to all
-                            NatSuite users.
+                            This photo will also be added to the selected party's profile. It will be visible to all
+                            NatSuite users, including users outside of your agency.
                           </p>
                         </span>
                       </div>
