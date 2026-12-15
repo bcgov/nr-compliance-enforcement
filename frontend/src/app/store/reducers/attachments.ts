@@ -29,6 +29,7 @@ interface SaveAttachmentParams {
   attachmentConfig: AttachmentTypeConfig;
   extendedMeta?: Record<string, string>;
   onUploadProgress?: (progressEvent: AxiosProgressEvent) => void;
+  isSilent?: boolean;
 }
 
 interface DeleteAttachmentParams {
@@ -366,6 +367,7 @@ const saveSingleAttachment = async ({
   attachmentConfig,
   extendedMeta,
   onUploadProgress,
+  isSilent = false,
 }: SaveAttachmentParams) => {
   const attachmentIdentifier = subIdentifier ?? identifier;
   const attachmentName = injectIdentifierToFilename(attachment.name, attachmentIdentifier, attachmentType);
@@ -455,7 +457,9 @@ const saveSingleAttachment = async ({
           ),
         ),
     );
-    ToggleSuccess(`Attachment "${attachment.name}" saved`);
+    if (!isSilent) {
+      ToggleSuccess(`Attachment "${attachment.name}" saved`);
+    }
   }
 };
 
@@ -468,6 +472,7 @@ interface SaveAttachmentsParams {
   extendedMeta?: Record<string, string>;
   onUploadProgress?: (progressEvent: AxiosProgressEvent) => void;
   throwOnError?: boolean;
+  isSilent?: boolean;
 }
 
 export const saveAttachments =
@@ -480,6 +485,7 @@ export const saveAttachments =
     extendedMeta,
     onUploadProgress,
     throwOnError,
+    isSilent,
   }: SaveAttachmentsParams): AppThunk<Promise<void>> =>
   async (dispatch) => {
     if (!attachments) {
@@ -528,6 +534,7 @@ export const saveAttachments =
           isComplaintAttachment,
           attachmentConfig,
           extendedMeta,
+          isSilent,
           onUploadProgress,
         });
       } catch (error) {

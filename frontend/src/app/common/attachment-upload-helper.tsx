@@ -17,6 +17,7 @@ interface UploadAttachmentsWithProgressParams {
   attachmentType: AttachmentEnum;
   toastId: Id;
   buildExtendedMeta?: (file: File, index: number) => Record<string, string>;
+  isSilent?: boolean;
 }
 
 // Uploads attachments with retry logic and progress bar.
@@ -28,6 +29,7 @@ export const uploadAttachmentsWithProgress = async ({
   attachmentType,
   toastId,
   buildExtendedMeta,
+  isSilent,
 }: UploadAttachmentsWithProgressParams): Promise<string[]> => {
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
   let completedBytes = 0;
@@ -85,6 +87,7 @@ export const uploadAttachmentsWithProgress = async ({
           attachmentType,
           isSynchronous: false,
           extendedMeta: buildExtendedMeta?.(files[i], i),
+          isSilent,
           onUploadProgress: (progressEvent) => {
             if (progressEvent.total) {
               currentFilePercentage = Math.round((progressEvent.loaded * 100) / progressEvent.total);
@@ -141,6 +144,7 @@ export const uploadToSharedParty = async ({
     subIdentifier: undefined,
     attachmentType: AttachmentEnum.PARTY_ATTACHMENT,
     toastId,
+    isSilent: true,
   });
 
   if (failedSharedFiles.length > 0) {

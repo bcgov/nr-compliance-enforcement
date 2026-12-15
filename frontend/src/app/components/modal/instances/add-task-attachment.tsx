@@ -381,6 +381,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       subIdentifier: partyIdentifier,
       attachmentType: AttachmentEnum.INVESTIGATION_PARTY_ATTACHMENT,
       toastId,
+      isSilent: true,
     });
 
     const uploadedPartyFiles = files.filter((file) => !failedPartyFiles.includes(file.name));
