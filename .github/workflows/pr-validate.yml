@@ -48,8 +48,9 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: bcgov/actions/pr-validate@985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
+      - uses: bcgov/actions/pr-validate@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
+          lint: warn
           markdown: |
             - [Frontend](https://f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite-frontend.apps.emerald.devops.gov.bc.ca)
             - [GitOps App](https://gitops-shared.apps.emerald.devops.gov.bc.ca/applications/f208ae-tools/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite)
@@ -63,6 +64,6 @@ jobs:
     needs: [validate]
     runs-on: ubuntu-22.04
     steps:
-      - uses: bcgov/actions/workflow-results@985fb26cb0d0a9e58b7b2527b2dcbc1649879bcd # v1.0.0
+      - uses: bcgov/actions/workflow-results@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
         with:
           needs: ${{ toJson(needs) }}
