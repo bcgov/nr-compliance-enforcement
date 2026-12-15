@@ -107,6 +107,7 @@ export const useInvestigationAttachments = (
           a.title?.toLowerCase().includes(searchLower) ||
           a.taskNumber?.toString().includes(searchLower) ||
           a.takenByName?.toLowerCase().includes(searchLower) ||
+          a.uploadedByName?.toLowerCase().includes(searchLower) ||
           a.location?.toLowerCase().includes(searchLower) ||
           displayName.includes(searchLower)
         );
@@ -163,6 +164,13 @@ export const useInvestigationAttachments = (
           const takenByA = a.takenByName ?? "";
           const takenByB = b.takenByName ?? "";
           comparison = takenByA.localeCompare(takenByB);
+          break;
+        }
+
+        case "uploadedBy": {
+          const uploadedByA = a.uploadedByName ?? "";
+          const uploadedByB = b.uploadedByName ?? "";
+          comparison = uploadedByA.localeCompare(uploadedByB);
           break;
         }
 

@@ -32,7 +32,18 @@ export const buildAttachmentsExport = (
   investigationGuid: string,
   rootFolder?: string,
 ): AttachmentsExport => {
-  const headers = ["File type", "ID", "Description", "Title", "Date", "Taken By", "Location", "Task", "File Name"];
+  const headers = [
+    "File type",
+    "ID",
+    "Description",
+    "Title",
+    "Date",
+    "Taken By",
+    "Uploaded By",
+    "Location",
+    "Task",
+    "File Name",
+  ];
 
   const sorted = [...attachments].sort(
     (a, b) => (Number.parseInt(a.sequenceNumber ?? "0") || 0) - (Number.parseInt(b.sequenceNumber ?? "0") || 0),
@@ -47,6 +58,7 @@ export const buildAttachmentsExport = (
       a.title,
       a.date ? formatDateObjectAsString(parseUTCDateToLocal(a.date), { format: "date" }) : "",
       a.takenByName ?? "",
+      a.uploadedByName ?? "",
       a.location,
       task ? `Task ${task.taskNumber}` : "",
       getDisplayFilename(a.name),
