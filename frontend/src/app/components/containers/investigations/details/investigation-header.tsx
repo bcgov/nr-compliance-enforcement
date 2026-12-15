@@ -276,7 +276,7 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
                       as="button"
                       id="export-investigation-button"
                       onClick={handleOpenExportModal}
-                      disabled={isDownloadInProgress}
+                      disabled={!investigation || isDownloadInProgress}
                     >
                       <i className="bi bi-download"></i>
                       <span>Export investigation</span>
@@ -332,7 +332,7 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
                       as="button"
                       id="export-investigation-button"
                       onClick={handleOpenExportModal}
-                      disabled={isDownloadInProgress}
+                      disabled={!investigation || isDownloadInProgress}
                     >
                       <i className="bi bi-download"></i>
                       <span>Export investigation</span>
