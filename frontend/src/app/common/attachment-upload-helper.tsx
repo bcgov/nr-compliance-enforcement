@@ -18,6 +18,7 @@ interface UploadAttachmentsWithProgressParams {
   toastId: Id;
   buildExtendedMeta?: (file: File, index: number) => Record<string, string>;
   isSilent?: boolean;
+  failureMessage?: string;
 }
 
 // Uploads attachments with retry logic and progress bar.
@@ -30,6 +31,7 @@ export const uploadAttachmentsWithProgress = async ({
   toastId,
   buildExtendedMeta,
   isSilent,
+  failureMessage = "Failed to upload",
 }: UploadAttachmentsWithProgressParams): Promise<string[]> => {
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
   let completedBytes = 0;
@@ -113,7 +115,7 @@ export const uploadAttachmentsWithProgress = async ({
   }
 
   if (failedFiles.length > 0) {
-    ToggleError(`Failed to upload: ${failedFiles.join(", ")}`);
+    ToggleError(`${failureMessage}: ${failedFiles.join(", ")}`);
   }
 
   return failedFiles;
@@ -134,8 +136,8 @@ export const uploadToSharedParty = async ({
   files,
   sharedPartyGuid,
   toastId,
-}: UploadToSharedPartyParams): Promise<void> => {
-  if (!sharedPartyGuid) return;
+}: UploadToSharedPartyParams): Promise<string[]> => {
+  if (!sharedPartyGuid) return [];
 
   const failedSharedFiles = await uploadAttachmentsWithProgress({
     dispatch,
@@ -145,11 +147,10 @@ export const uploadToSharedParty = async ({
     attachmentType: AttachmentEnum.PARTY_ATTACHMENT,
     toastId,
     isSilent: true,
+    failureMessage: "Attachment saved to the investigation, but could not sync to the shared party",
   });
 
-  if (failedSharedFiles.length > 0) {
-    ToggleError(`Saved to the investigation, but could not sync to the shared party: ${failedSharedFiles.join(", ")}`);
-  }
+  return failedSharedFiles;
 };
 
 interface CopyInvestigationPartyAttachmentsParams {

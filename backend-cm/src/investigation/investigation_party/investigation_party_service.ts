@@ -697,8 +697,13 @@ export class InvestigationPartyService {
     this.partyService.publishRoleChangeEvent(partyReference, investigation.name, oldRoleLabel, newRoleLabel);
   }
 
-  // History lives on the shared party, so a party that isn't published yet has nowhere to record it
-  async addImageHistory(investigationGuid: string, partyIdentifier: string, images: ImageUpdate[]): Promise<boolean> {
+  // Mirrors what a party save does for image changes: records history on the shared party and bumps its timestamp so
+  // other investigations are prompted to pull in the change. A party that isn't published yet has nowhere to record it.
+  async recordImageChanges(
+    investigationGuid: string,
+    partyIdentifier: string,
+    images: ImageUpdate[],
+  ): Promise<boolean> {
     const investigation = await this.investigationService.findOne(investigationGuid);
     const party = investigation.parties.find((p) => p.partyIdentifier === partyIdentifier && p.isActive);
 
@@ -706,9 +711,20 @@ export class InvestigationPartyService {
       throw new Error("Party not found on this investigation.");
     }
 
-    if (party.partyReference) {
-      this.partyService.publishImageEvents(party.partyReference, images, `on investigation ${investigation.name}`);
+    if (!party.partyReference) {
+      return true;
     }
+
+    const sharedPartyUpdatedAt = await this.partyService.touch(party.partyReference);
+
+    // only a party that was already up to date takes the new timestamp, otherwise it would hide changes it hasn't pulled in
+    if (party.isUpToDate !== false) {
+      await withRlsTransaction(this.prisma, async (db) => {
+        await this.stampSharedPartyUpdate(db, partyIdentifier, sharedPartyUpdatedAt);
+      });
+    }
+
+    this.partyService.publishImageEvents(party.partyReference, images, `on investigation ${investigation.name}`);
 
     return true;
   }

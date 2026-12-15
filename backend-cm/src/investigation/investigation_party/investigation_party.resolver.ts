@@ -174,19 +174,19 @@ export class InvestigationPartyResolver {
     }
   }
 
-  @Mutation("addInvestigationPartyImageHistory")
+  @Mutation("recordInvestigationPartyImageChanges")
   @Roles(coreRoles)
-  async addImageHistory(
+  async recordImageChanges(
     @Args("investigationGuid") investigationGuid: string,
     @Args("partyIdentifier") partyIdentifier: string,
     @Args("images") images: ImageUpdate[],
   ) {
     validateActivityAccess(investigationGuid);
     try {
-      return await this.investigationPartyService.addImageHistory(investigationGuid, partyIdentifier, images);
+      return await this.investigationPartyService.recordImageChanges(investigationGuid, partyIdentifier, images);
     } catch (error) {
-      this.logger.error("Add investigation party image history error:", error.stack ?? error);
-      throw new GraphQLError("Error adding investigation party image history", {
+      this.logger.error("Record investigation party image changes error:", error.stack ?? error);
+      throw new GraphQLError("Error recording investigation party image changes", {
         extensions: {
           code: "INTERNAL_SERVER_ERROR",
           originalError: error.message,

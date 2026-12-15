@@ -2392,6 +2392,20 @@ export class PartyService {
     };
   }
 
+  // Marks the party as changed without altering its data, so investigations using it are prompted to update
+  async touch(partyIdentifier: string): Promise<Date> {
+    const updated = await this.prisma.party.update({
+      where: { party_guid: partyIdentifier },
+      data: {
+        update_user_id: this.user.getIdirUsername(),
+        update_utc_timestamp: new Date(),
+      },
+      select: { update_utc_timestamp: true },
+    });
+
+    return updated.update_utc_timestamp;
+  }
+
   async deactivate(partyIdentifier: string): Promise<void> {
     await this.prisma.$transaction(async (tx) => {
       await tx.party.update({

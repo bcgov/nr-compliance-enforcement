@@ -55,13 +55,13 @@ const UPDATE_INVESTIGATION_TIMESTAMP = gql`
   }
 `;
 
-const ADD_INVESTIGATION_PARTY_IMAGE_HISTORY = gql`
-  mutation AddInvestigationPartyImageHistory(
+const RECORD_INVESTIGATION_PARTY_IMAGE_CHANGES = gql`
+  mutation RecordInvestigationPartyImageChanges(
     $investigationGuid: String!
     $partyIdentifier: String!
     $images: [ImageUpdateInput!]!
   ) {
-    addInvestigationPartyImageHistory(
+    recordInvestigationPartyImageChanges(
       investigationGuid: $investigationGuid
       partyIdentifier: $partyIdentifier
       images: $images
@@ -143,7 +143,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
     },
   });
 
-  const addPartyImageHistoryMutation = useGraphQLMutation(ADD_INVESTIGATION_PARTY_IMAGE_HISTORY, {
+  const recordPartyImageChangesMutation = useGraphQLMutation(RECORD_INVESTIGATION_PARTY_IMAGE_CHANGES, {
     onError: () => {
       ToggleError("Failed to update party history");
     },
@@ -423,19 +423,23 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
     attachmentUploadComplete$.next(taskIdentifier);
 
     if (uploadedPartyFiles.length > 0) {
-      await addPartyImageHistoryMutation.mutateAsync({
-        investigationGuid: investigationIdentifier,
-        partyIdentifier: value.partyIdentifier,
-        images: uploadedPartyFiles.map((file) => {
-          const fileName = getDisplayFilename(file.name);
-          return { fileName, verb: partyFileNames.includes(fileName) ? "EDITED" : "ADDED" };
-        }),
-      });
+      try {
+        await recordPartyImageChangesMutation.mutateAsync({
+          investigationGuid: investigationIdentifier,
+          partyIdentifier: value.partyIdentifier,
+          images: uploadedPartyFiles.map((file) => {
+            const fileName = getDisplayFilename(file.name);
+            return { fileName, verb: partyFileNames.includes(fileName) ? "EDITED" : "ADDED" };
+          }),
+        });
+      } catch {
+        // the mutation's onError has already notified the user; the uploads succeeded, so carry on with the save
+      }
     }
   };
 
   // Uploads the files to the selected investigation party, then copies them to the shared party if it is published.
-  // Returns the files that made it onto the investigation party.
+  // Returns the files to record in party history.
   const uploadToSelectedParty = async (files: File[], partyIdentifier: string, toastId: Id): Promise<File[]> => {
     const failedPartyFiles = await uploadAttachmentsWithProgress({
       dispatch,
@@ -445,20 +449,22 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       attachmentType: AttachmentEnum.INVESTIGATION_PARTY_ATTACHMENT,
       toastId,
       isSilent: true,
+      failureMessage: "Attachment saved to the task, but could not upload to the party",
     });
 
     const uploadedPartyFiles = files.filter((file) => !failedPartyFiles.includes(file.name));
     if (uploadedPartyFiles.length === 0) return [];
 
     const selectedParty = (parties as InvestigationParty[]).find((party) => party.partyIdentifier === partyIdentifier);
-    await uploadToSharedParty({
+    const failedSharedFiles = await uploadToSharedParty({
       dispatch,
       files: uploadedPartyFiles,
       sharedPartyGuid: selectedParty?.partyReference ?? undefined,
       toastId,
     });
 
-    return uploadedPartyFiles;
+    // history lives on the shared party, so a file that didn't reach it isn't recorded
+    return uploadedPartyFiles.filter((file) => !failedSharedFiles.includes(file.name));
   };
 
   // function to delete a single object from a task
