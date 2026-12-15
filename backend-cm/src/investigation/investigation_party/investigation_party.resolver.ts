@@ -10,6 +10,7 @@ import {
 } from "../investigation_party/dto/investigation_party";
 import { CreateInvestigationAttachmentReferenceInput } from "../investigation_attachment_reference/dto/investigation_attachment_reference";
 import { InvestigationPartyService } from "../investigation_party/investigation_party_service";
+import { ImageUpdate } from "src/shared/party/dto/party";
 
 @Resolver("InvestigationParty")
 export class InvestigationPartyResolver {
@@ -165,6 +166,27 @@ export class InvestigationPartyResolver {
     } catch (error) {
       this.logger.error("Update investigation party from shared party error:", error.stack ?? error);
       throw new GraphQLError("Error updating investigation party from shared party", {
+        extensions: {
+          code: "INTERNAL_SERVER_ERROR",
+          originalError: error.message,
+        },
+      });
+    }
+  }
+
+  @Mutation("addInvestigationPartyImageHistory")
+  @Roles(coreRoles)
+  async addImageHistory(
+    @Args("investigationGuid") investigationGuid: string,
+    @Args("partyIdentifier") partyIdentifier: string,
+    @Args("images") images: ImageUpdate[],
+  ) {
+    validateActivityAccess(investigationGuid);
+    try {
+      return await this.investigationPartyService.addImageHistory(investigationGuid, partyIdentifier, images);
+    } catch (error) {
+      this.logger.error("Add investigation party image history error:", error.stack ?? error);
+      throw new GraphQLError("Error adding investigation party image history", {
         extensions: {
           code: "INTERNAL_SERVER_ERROR",
           originalError: error.message,

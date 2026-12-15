@@ -1,7 +1,7 @@
 import { useAppDispatch, useAppSelector } from "@/app/hooks/hooks";
 import { appUserGuid, selectModalData } from "@/app/store/reducers/app";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Modal } from "react-bootstrap";
+import { Alert, Form, Modal } from "react-bootstrap";
 import { useForm, useStore } from "@tanstack/react-form";
 import { z } from "zod";
 import { CompInput } from "@components/common/comp-input";
@@ -153,6 +153,8 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       date: attachment?.date ? parseISO(attachment.date) : new Date(),
       takenBy: attachment?.takenBy ?? defaultAssignee ?? "",
       location: attachment?.location ?? "",
+      uploadToParty: false,
+      partyIdentifier: "",
     },
     onSubmitInvalid: () => {
       ToggleError("Errors in form");
@@ -164,6 +166,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
 
   // Data and Types
   const fileType = useStore(form.baseStore, (state) => state.values.fileType);
+  const uploadToParty = useStore(form.baseStore, (state) => state.values.uploadToParty);
   type FormValues = typeof form.state.values;
 
   // Form Dirty Tracking
@@ -181,6 +184,13 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       markDirty();
     }
   }, [isFormDirty, markDirty]);
+
+  // Brings the newly shown party fields into view when the user opts to also upload to a party
+  useEffect(() => {
+    if (uploadToParty) {
+      document.getElementById("upload-to-party-alert")?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [uploadToParty]);
 
   const { duplicateFileNames, isBlocked, confirm, reset } = useDuplicateFileWarning({
     stagedNames: slides.map((s) => getDisplayFilename(s.name)),
@@ -547,6 +557,12 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
                       form.resetField("takenBy");
                       form.resetField("location");
                     }
+                    if (option?.value !== "Photo") {
+                      form.setFieldValue("uploadToParty", false);
+                      form.setFieldValue("partyIdentifier", "");
+                      form.resetField("uploadToParty");
+                      form.resetField("partyIdentifier");
+                    }
                   }}
                   placeholder="Select file type"
                   isClearable={true}
@@ -671,6 +687,81 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
                     />
                   )}
                 />
+              </>
+            )}
+
+            {/* Also upload to a party - photos only, add mode only */}
+            {!attachment && fileType === "Photo" && partyOptions.length > 0 && (
+              <>
+                <FormField
+                  form={form}
+                  name="uploadToParty"
+                  label="Party profile"
+                  render={(field) => (
+                    <Form.Check
+                      type="checkbox"
+                      id="upload-to-party-checkbox"
+                      label="Also upload to party?"
+                      checked={!!field.state.value}
+                      onChange={(e) => {
+                        field.handleChange(e.target.checked);
+                        if (!e.target.checked) {
+                          form.setFieldValue("partyIdentifier", "");
+                          form.resetField("partyIdentifier");
+                        }
+                      }}
+                    />
+                  )}
+                />
+
+                {uploadToParty && (
+                  <>
+                    <FormField
+                      form={form}
+                      name="partyIdentifier"
+                      label="Party"
+                      required
+                      validators={{
+                        onChange: ({ value }: { value: string }) => {
+                          const isUploadToPartyChecked = !!form.getFieldValue("uploadToParty");
+                          return isUploadToPartyChecked && !value ? { message: "Party is required" } : undefined;
+                        },
+                      }}
+                      render={(field) => (
+                        <CompSelect
+                          id="upload-party-select"
+                          classNamePrefix="comp-select"
+                          className="comp-details-input"
+                          options={partyOptions}
+                          value={partyOptions.find((opt) => opt.value === field.state.value)}
+                          onChange={(option) => field.handleChange(option?.value || "")}
+                          placeholder="Select party"
+                          isClearable={true}
+                          showInactive={false}
+                          enableValidation={true}
+                          errorMessage={field.state.meta.errors?.[0]?.message || ""}
+                        />
+                      )}
+                    />
+
+                    <Alert
+                      variant="info"
+                      className="comp-complaint-details-alert mt-3 mb-0"
+                      id="upload-to-party-alert"
+                    >
+                      <div className="d-flex align-items-start gap-2">
+                        <i className="bi bi-info-circle" />
+                        <span>
+                          <strong>Shared with party profile</strong>
+                          <p className="mb-0">
+                            This photo will also be added to the selected party's profile, where it is visible to all
+                            NatSuite users.
+                          </p>
+                        </span>
+                      </div>
+                    </Alert>
+                  </>
+                )}
               </>
             )}
           </fieldset>

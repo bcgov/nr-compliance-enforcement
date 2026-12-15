@@ -54,7 +54,7 @@ import { SharedPrismaService } from "src/prisma/shared/prisma.shared.service";
 import { PARTY_TYPES } from "src/common/party";
 import { randomUUID } from "node:crypto";
 import { PartyService, PreparedPartyIdentifiers } from "../../shared/party/party.service";
-import { Party, PartyCreateInput } from "../../shared/party/dto/party";
+import { ImageUpdate, Party, PartyCreateInput } from "../../shared/party/dto/party";
 import {
   mapInvestigationPartyToPartyUpdateInput,
   mapInvestigationPartyToPartyCreateInput,
@@ -695,6 +695,22 @@ export class InvestigationPartyService {
     const oldRoleLabel = await this._getRoleLabel(oldRole);
     const newRoleLabel = await this._getRoleLabel(newRole);
     this.partyService.publishRoleChangeEvent(partyReference, investigation.name, oldRoleLabel, newRoleLabel);
+  }
+
+  // History lives on the shared party, so a party that isn't published yet has nowhere to record it
+  async addImageHistory(investigationGuid: string, partyIdentifier: string, images: ImageUpdate[]): Promise<boolean> {
+    const investigation = await this.investigationService.findOne(investigationGuid);
+    const party = investigation.parties.find((p) => p.partyIdentifier === partyIdentifier && p.isActive);
+
+    if (!party) {
+      throw new Error("Party not found on this investigation.");
+    }
+
+    if (party.partyReference) {
+      this.partyService.publishImageEvents(party.partyReference, images, `on investigation ${investigation.name}`);
+    }
+
+    return true;
   }
 
   // assigns placeholder names on a per investigation basis

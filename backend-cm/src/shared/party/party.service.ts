@@ -869,6 +869,16 @@ export class PartyService {
     );
   }
 
+  // Image changes made outside a party save (e.g. a task attachment also uploaded to the party)
+  publishImageEvents(partyIdentifier: string, images: ImageUpdate[], activityContext: string): void {
+    const events: EventCreateInput[] = [];
+    this._diffImageChanges(images, this._buildAddEvent(partyIdentifier, events, activityContext));
+
+    for (const event of events) {
+      void this.eventPublisher.publishEvent(event, STREAM_TOPICS.PARTY_UPDATED);
+    }
+  }
+
   private async _buildCommonPartyCreateData(input: PartyCreateInput, identifiers?: PartyIdentifiers): Promise<any> {
     const createdByUser = await this.appUser.findOne(undefined, this.user.getUserGuid());
 
@@ -2213,20 +2223,11 @@ export class PartyService {
     this._diffContactPeople(oldBusiness.contactPeople ?? [], newBusiness.contactPeople ?? [], addEvent);
   }
 
-  /**
-   * Builds the list of party history events describing what changed between the existing party
-   * state and the incoming update input.
-   */
-  private _partyChangeEvents(
-    partyIdentifier: string,
-    oldParty: Party,
-    input: PartyUpdateInput,
-    activityContext?: string,
-  ): EventCreateInput[] {
-    const events: EventCreateInput[] = [];
+  // Builds the addEvent callback used by the diff helpers, collecting party history events into the given list
+  private _buildAddEvent(partyIdentifier: string, events: EventCreateInput[], activityContext?: string): AddEventFn {
     const actorId = this.user.getUserGuid();
 
-    const addEvent: AddEventFn = (verb, field, oldValue, newValue, extraContent) => {
+    return (verb, field, oldValue, newValue, extraContent) => {
       events.push({
         eventVerbTypeCode: verb,
         sourceId: partyIdentifier,
@@ -2244,6 +2245,20 @@ export class PartyService {
         },
       });
     };
+  }
+
+  /**
+   * Builds the list of party history events describing what changed between the existing party
+   * state and the incoming update input.
+   */
+  private _partyChangeEvents(
+    partyIdentifier: string,
+    oldParty: Party,
+    input: PartyUpdateInput,
+    activityContext?: string,
+  ): EventCreateInput[] {
+    const events: EventCreateInput[] = [];
+    const addEvent = this._buildAddEvent(partyIdentifier, events, activityContext);
 
     // Detect Party level changes
     this._diffPartyChanges(oldParty, input, addEvent);

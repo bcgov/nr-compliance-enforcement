@@ -18,6 +18,11 @@ type Mutation {
     partyIdentifier: String!
     attachmentReferences: [CreateAttachmentReferenceInput]
   ): Investigation!
+  addInvestigationPartyImageHistory(
+    investigationGuid: String!
+    partyIdentifier: String!
+    images: [ImageUpdateInput!]!
+  ): Boolean!
   replacePartyOnInvestigation(
     investigationGuid: String!
     partyIdentifier: String!
