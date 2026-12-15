@@ -147,6 +147,15 @@ export const DocumentationList: FC<Props> = ({
       renderCell: (attachment) => attachment.takenByName ?? "-",
     },
     {
+      label: "Uploaded by",
+      sortKey: "uploadedBy",
+      headerClassName: "comp-cell-width-150 comp-cell-min-width-150",
+      cellClassName: "comp-cell-width-150 comp-cell-min-width-150",
+      isSortable: true,
+      getValue: (attachment) => attachment.uploadedByName ?? "",
+      renderCell: (attachment) => attachment.uploadedByName ?? "-",
+    },
+    {
       label: "Location",
       sortKey: "location",
       headerClassName: "comp-cell-width-175 comp-cell-min-width-175",

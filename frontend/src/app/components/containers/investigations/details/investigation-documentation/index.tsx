@@ -67,7 +67,18 @@ export const InvestigationDocumentation: FC<Props> = ({
         closeButton: false,
         draggable: false,
       });
-      const headers = ["File type", "ID", "Description", "Title", "Date", "Taken By", "Location", "Task", "File Name"];
+      const headers = [
+        "File type",
+        "ID",
+        "Description",
+        "Title",
+        "Date",
+        "Taken By",
+        "Uploaded By",
+        "Location",
+        "Task",
+        "File Name",
+      ];
 
       const sorted = [...filteredAttachments].sort(
         (a, b) => (Number.parseInt(a.sequenceNumber ?? "0") || 0) - (Number.parseInt(b.sequenceNumber ?? "0") || 0),
@@ -82,6 +93,7 @@ export const InvestigationDocumentation: FC<Props> = ({
           a.title,
           a.date ? formatDateObjectAsString(parseUTCDateToLocal(a.date), { format: "date" }) : "",
           a.takenByName ?? "",
+          a.uploadedByName ?? "",
           a.location,
           task ? `Task ${task.taskNumber}` : "",
           getDisplayFilename(a.name),

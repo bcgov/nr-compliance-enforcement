@@ -18,6 +18,8 @@ export interface Attachment extends COMSObject {
   taskNumber?: number;
   takenBy?: string | null;
   takenByName?: string | null;
+  uploadedBy?: string | null;
+  uploadedByName?: string | null;
   sequenceNumber?: string | null;
   fileType?: string | null;
   description?: string | null;
@@ -217,6 +219,9 @@ export interface SearchAttachmentsResult {
   total: number;
 }
 
+export const buildUploadedByMeta = (appUserGuid?: string | null): Record<string, string> =>
+  appUserGuid ? { "uploaded-by": appUserGuid } : {};
+
 export interface ObjectMetadataItem {
   key: string;
   value: string;
@@ -233,6 +238,7 @@ export interface ParsedObjectMetadata {
   enforcementActionId: string | null;
   attachmentType: AttachmentEnum | null;
   takenBy: string | null;
+  uploadedBy: string | null;
   sequenceNumber: string | null;
   date: string | null;
   fileType: string | null;
@@ -336,6 +342,7 @@ export const fetchObjectsMetadata = async (
     const enforcementActionIdMeta = item.metadata.find((m) => m.key === "enforcement-action-id");
     const attachmentTypeMeta = item.metadata.find((m) => m.key === "attachment-type");
     const takenByMeta = item.metadata.find((m) => m.key === "taken-by");
+    const uploadedByMeta = item.metadata.find((m) => m.key === "uploaded-by");
     const sequenceMeta = item.metadata.find((m) => m.key === "sequence-number");
     const dateMeta = item.metadata.find((m) => m.key === "date");
     const fileTypeMeta = item.metadata.find((m) => m.key === "file-type");
@@ -359,6 +366,7 @@ export const fetchObjectsMetadata = async (
       attachmentType: validAttachmentType,
       date: dateMeta?.value ?? null,
       takenBy: takenByMeta?.value ?? null,
+      uploadedBy: uploadedByMeta?.value ?? null,
       sequenceNumber: sequenceMeta?.value ?? null,
       fileType: fileTypeMeta?.value ?? null,
       location: locationMeta?.value ?? null,
@@ -573,6 +581,7 @@ export const fetchAttachmentsWithMetadata = async (
       enforcementActionId: metadata?.enforcementActionId ?? null,
       type: metadata?.attachmentType ?? null,
       takenBy: metadata?.takenBy ?? null,
+      uploadedBy: metadata?.uploadedBy ?? null,
       sequenceNumber: metadata?.sequenceNumber ?? null,
       fileType: metadata?.fileType ?? null,
       description: metadata?.description ?? null,

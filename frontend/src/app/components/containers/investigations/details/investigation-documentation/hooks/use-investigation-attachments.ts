@@ -86,7 +86,7 @@ export const useInvestigationAttachments = (
   const attachmentResults = useMemo(() => {
     const attachments = query.data ?? [];
 
-    // Get task numbers and match "taken by" against officers then parties
+    // Get task numbers, match "taken by" against officers then parties, and "uploaded by" against officers
     let items: Attachment[] = attachments.map((attachment) => {
       const task = attachment.taskId ? tasks.find((t) => t.taskIdentifier === attachment.taskId) : undefined;
       const officer = officers?.find((o) => o.app_user_guid === attachment.takenBy);
@@ -97,10 +97,14 @@ export const useInvestigationAttachments = (
       } else if (party) {
         takenByName = getPartyName(party);
       }
+      const uploader = attachment.uploadedBy
+        ? officers?.find((o) => o.app_user_guid === attachment.uploadedBy)
+        : undefined;
       return {
         ...attachment,
         taskNumber: task?.taskNumber,
         takenByName,
+        uploadedByName: uploader ? `${uploader.last_name}, ${uploader.first_name}` : null,
       };
     });
 
@@ -120,6 +124,7 @@ export const useInvestigationAttachments = (
           a.title?.toLowerCase().includes(searchLower) ||
           a.taskNumber?.toString().includes(searchLower) ||
           a.takenByName?.toLowerCase().includes(searchLower) ||
+          a.uploadedByName?.toLowerCase().includes(searchLower) ||
           a.location?.toLowerCase().includes(searchLower) ||
           displayName.includes(searchLower)
         );
@@ -176,6 +181,13 @@ export const useInvestigationAttachments = (
           const takenByA = a.takenByName ?? "";
           const takenByB = b.takenByName ?? "";
           comparison = takenByA.localeCompare(takenByB);
+          break;
+        }
+
+        case "uploadedBy": {
+          const uploadedByA = a.uploadedByName ?? "";
+          const uploadedByB = b.uploadedByName ?? "";
+          comparison = uploadedByA.localeCompare(uploadedByB);
           break;
         }
 
