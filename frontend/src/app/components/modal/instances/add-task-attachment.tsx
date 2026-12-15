@@ -27,7 +27,7 @@ import {
 } from "@/app/store/reducers/officer";
 import { getUserAgency } from "@/app/service/user-service";
 import { COMSObject } from "@/app/types/coms/object";
-import { updateAttachmentMetadata } from "@/app/store/reducers/attachments";
+import { getAttachments, updateAttachmentMetadata } from "@/app/store/reducers/attachments";
 import { useFormDirtyState } from "@/app/hooks/use-unsaved-changes-warning";
 import { fileTypeOptions } from "@/app/components/common/file-type-options";
 import { parseISO } from "date-fns";
@@ -162,6 +162,8 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
 
   // State
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // Display names of the files the selected party already has, on the investigation party and the shared party
+  const [partyFileNames, setPartyFileNames] = useState<string[]>([]);
 
   // Form Definition
   const form = useForm({
@@ -188,6 +190,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
   // Data and Types
   const fileType = useStore(form.baseStore, (state) => state.values.fileType);
   const uploadToParty = useStore(form.baseStore, (state) => state.values.uploadToParty);
+  const selectedPartyIdentifier = useStore(form.baseStore, (state) => state.values.partyIdentifier);
   type FormValues = typeof form.state.values;
 
   // Form Dirty Tracking
@@ -217,6 +220,63 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
     stagedNames: slides.map((s) => getDisplayFilename(s.name)),
     existingNames: (existingAttachments ?? []).map((a: COMSObject) => getDisplayFilename(a.name)),
   });
+
+  // Same check against the selected party, so a party photo is never replaced without confirmation
+  const {
+    duplicateFileNames: partyDuplicateFileNames,
+    isBlocked: isPartyBlocked,
+    confirm: confirmPartyDuplicates,
+    reset: resetPartyDuplicates,
+  } = useDuplicateFileWarning({
+    stagedNames: slides.map((s) => getDisplayFilename(s.name)),
+    existingNames: partyFileNames,
+  });
+
+  // Loads the selected party's file names whenever the selection changes. Confirmations are cleared so they never
+  // carry over from a previously selected party.
+  useEffect(() => {
+    resetPartyDuplicates();
+    if (!selectedPartyIdentifier) {
+      setPartyFileNames([]);
+      return;
+    }
+
+    let isCurrent = true;
+    const selectedParty = (parties as InvestigationParty[]).find(
+      (party) => party.partyIdentifier === selectedPartyIdentifier,
+    );
+
+    const loadPartyFileNames = async () => {
+      const [investigationPartyAttachments, sharedPartyAttachments] = await Promise.all([
+        dispatch(
+          getAttachments(
+            investigationIdentifier,
+            selectedPartyIdentifier,
+            AttachmentEnum.INVESTIGATION_PARTY_ATTACHMENT,
+            false,
+          ),
+        ),
+        selectedParty?.partyReference
+          ? dispatch(getAttachments(selectedParty.partyReference, undefined, AttachmentEnum.PARTY_ATTACHMENT, false))
+          : Promise.resolve([]),
+      ]);
+
+      // ignore a response for a party that is no longer selected
+      if (isCurrent) {
+        setPartyFileNames(
+          [...investigationPartyAttachments, ...sharedPartyAttachments].map((obj: COMSObject) =>
+            getDisplayFilename(obj.name),
+          ),
+        );
+      }
+    };
+
+    void loadPartyFileNames();
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [selectedPartyIdentifier, parties, investigationIdentifier, dispatch, resetPartyDuplicates]);
 
   // Orchestrates integration with TanStack Form and contains logic for tracking duplicates
   const onFileSelect = useCallback(
@@ -366,7 +426,10 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       await addPartyImageHistoryMutation.mutateAsync({
         investigationGuid: investigationIdentifier,
         partyIdentifier: value.partyIdentifier,
-        images: uploadedPartyFiles.map((file) => ({ fileName: getDisplayFilename(file.name), verb: "ADDED" })),
+        images: uploadedPartyFiles.map((file) => {
+          const fileName = getDisplayFilename(file.name);
+          return { fileName, verb: partyFileNames.includes(fileName) ? "EDITED" : "ADDED" };
+        }),
       });
     }
   };
@@ -807,6 +870,18 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
                       )}
                     />
 
+                    {/* Party Duplicate Warning */}
+                    {isPartyBlocked && (
+                      <AttachmentDuplicateWarning
+                        fileNames={partyDuplicateFileNames}
+                        onCancel={() => {
+                          resetPartyDuplicates();
+                          form.setFieldValue("partyIdentifier", "");
+                        }}
+                        onConfirm={confirmPartyDuplicates}
+                      />
+                    )}
+
                     <Alert
                       variant="info"
                       className="comp-complaint-details-alert mt-3 mb-0"
@@ -855,7 +930,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
           onCancel={handleClose}
           onSave={handleSubmit}
           onDelete={() => setShowDeleteConfirm(true)}
-          isBlocked={isBlocked}
+          isBlocked={isBlocked || isPartyBlocked}
           onConfirmDelete={handleSubmit}
         />
       </Modal.Footer>
