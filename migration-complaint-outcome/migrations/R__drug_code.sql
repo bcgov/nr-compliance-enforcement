@@ -9,8 +9,8 @@ INSERT INTO complaint_outcome.drug_code (
     ('BAMII', 'BAM II', 'Butorphanol Azaperone Medetomidine', 20, TRUE, 'FLYWAY', NOW(), 'FLYWAY', NOW()),
     ('MDTMD', 'Medetomidine', 'Medetomidine', 30, TRUE, 'FLYWAY', NOW(), 'FLYWAY', NOW()),
     ('NLTRX', 'Naltrexone', 'Naltrexone', 40, TRUE, 'FLYWAY', NOW(), 'FLYWAY', NOW()),
-    ('ZLTIL', 'Zoletil', 'Zoletil', 50, TRUE, 'FLYWAY', NOW(), 'FLYWAY', NOW()),
-    ('TLZOL', 'Telazol', 'Telazol', 60, TRUE, 'FLYWAY', NOW(), 'FLYWAY', NOW())
+    ('TLZOL', 'Telazol', 'Telazol', 50, TRUE, 'FLYWAY', NOW(), 'FLYWAY', NOW()),
+    ('ZLTIL', 'Zoletil', 'Zoletil', 60, TRUE, 'FLYWAY', NOW(), 'FLYWAY', NOW())
 ON CONFLICT (drug_code) DO UPDATE SET
     short_description = EXCLUDED.short_description,
     long_description = EXCLUDED.long_description,

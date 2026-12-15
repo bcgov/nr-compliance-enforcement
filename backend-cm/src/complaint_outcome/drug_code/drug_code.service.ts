@@ -15,6 +15,7 @@ export class DrugCodeService {
         display_order: true,
         active_ind: true,
       },
+      orderBy: [{ display_order: "asc" }],
     });
 
     const drugCodes: DrugCode[] = prismaDrugCodes.map((prismaDrugCodes) => ({
