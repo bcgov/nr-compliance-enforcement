@@ -21,9 +21,9 @@ jobs:
         id: get-deployment-number
         shell: bash
         run: |
-          PR_NUMBER="${{ github.event.number }}"
-          PR_NUMBER_MOD_TEN=$((PR_NUMBER % 10))
-          echo "DEPLOYMENT_NUMBER=$PR_NUMBER_MOD_TEN" >> "$GITHUB_OUTPUT"
+          PR_NUMBER=$(echo ${{ github.event.number }})
+          PR_NUMBER_MOD_TEN=$(($PR_NUMBER % 10))
+          echo "DEPLOYMENT_NUMBER=$(($PR_NUMBER_MOD_TEN))" >> $GITHUB_OUTPUT
 
   get-pr-creation-timestamp:
     name: Get PR Creation

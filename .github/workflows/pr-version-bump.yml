@@ -38,7 +38,7 @@ jobs:
             echo "PR head is a fork, refusing to bump" >&2
             exit 1
           fi
-          echo "ref=$(echo "$PR_DATA" | jq -r .head.ref)" >> "$GITHUB_OUTPUT"
+          echo "ref=$(echo $PR_DATA | jq -r .head.ref)" >> $GITHUB_OUTPUT
 
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -59,7 +59,7 @@ jobs:
           merged_prs_count=$(gh pr list --base "$TARGET_BRANCH" --state merged --json number --jq 'length')
           echo "Number of PRs merged to target release branch $TARGET_BRANCH: $merged_prs_count"
 
-          if [ "$merged_prs_count" -eq 0 ]; then
+          if ["merged_prs_count" -eq 0]; then
             echo "Minor version will be bumped"
             echo "version_type=minor" >> "$GITHUB_OUTPUT"
           else
@@ -82,22 +82,22 @@ jobs:
         # since all three packages are being kept in sync.
         run: |
           cd frontend
-          echo "old_version=$(npm pkg get version | tr -d '"')" >> "$GITHUB_OUTPUT"
+          echo "::set-output name=old_version::$(npm pkg get version | tr -d '"')"
           npm version ${{ steps.version-type.outputs.version_type }} --no-git-tag-version
-          echo "new_version=$(npm pkg get version | tr -d '"')" >> "$GITHUB_OUTPUT"
+          echo "::set-output name=new_version::$(npm pkg get version | tr -d '"')"
           new_v=$(npm pkg get version | tr -d '"')
           echo "Frontend package.json version updated to $new_v"
           cd ../backend
-          npm version "$new_v" --no-git-tag-version
+          npm version $new_v --no-git-tag-version
           echo "Backend package.json version updated to $new_v"
           cd ../webeoc
-          npm version "$new_v" --no-git-tag-version
+          npm version $new_v --no-git-tag-version
           echo "WebEOC package.json version updated to $new_v"
           cd ../backend-cm
-          npm version "$new_v" --no-git-tag-version
+          npm version $new_v --no-git-tag-version
           echo "Backend-cm package.json version updated to $new_v"
           cd ../event-worker
-          npm version "$new_v" --no-git-tag-version
+          npm version $new_v --no-git-tag-version
           echo "Event-worker package.json version updated to $new_v"
           cd ..
       - name: Commit and Push Version Update

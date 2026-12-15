@@ -85,7 +85,6 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: bcgov/action-builder-ghcr@ace71f7a527ca6fc43c15c7806314be5a4579d2c # v2.3.0
-        id: builds
         with:
           package: ${{ matrix.package }}
           tag: ${{ github.event.number }}
@@ -126,7 +125,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: bcgov/action-builder-ghcr@ace71f7a527ca6fc43c15c7806314be5a4579d2c # v2.3.0
-        id: build-playwright
         with:
           package: frontend-playwright
           build_file: frontend/Dockerfile.playwright
@@ -157,7 +155,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: bcgov/action-builder-ghcr@ace71f7a527ca6fc43c15c7806314be5a4579d2c # v2.3.0
-        id: build-n8n
         with:
           package: n8n
           build_file: tools/n8n/Dockerfile
@@ -185,7 +182,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: bcgov/action-builder-ghcr@ace71f7a527ca6fc43c15c7806314be5a4579d2c # v2.3.0
-        id: build-s3-backups
         with:
           package: s3-backups
           build_file: tools/s3-backups/Dockerfile
@@ -245,9 +241,9 @@ jobs:
         id: get-deployment-number
         shell: bash
         run: |
-          PR_NUMBER="${{ github.event.number }}"
-          PR_NUMBER_MOD_TEN=$((PR_NUMBER % 10))
-          echo "DEPLOYMENT_NUMBER=$PR_NUMBER_MOD_TEN" >> "$GITHUB_OUTPUT"
+          PR_NUMBER=$(echo ${{ github.event.number }})
+          PR_NUMBER_MOD_TEN=$(($PR_NUMBER % 10))
+          echo "DEPLOYMENT_NUMBER=$(($PR_NUMBER_MOD_TEN))" >> $GITHUB_OUTPUT
 
       - name: Get PR Creation timestamp
         id: get-pr-creation-timestamp
