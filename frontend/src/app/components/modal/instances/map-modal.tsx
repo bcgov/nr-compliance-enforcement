@@ -6,6 +6,7 @@ import { selectModalData } from "@store/reducers/app";
 import { MapContainer, Marker, useMapEvents, Tooltip, LayersControl, WMSTileLayer, Pane } from "react-leaflet";
 import VectorTileLayer from "react-esri-leaflet/plugins/VectorTileLayer";
 import { selectGeocodedComplaintCoordinates } from "@store/reducers/complaints";
+import { useGeocodedCenter } from "@/app/hooks/use-geocoded-center";
 import Leaflet from "leaflet";
 import { Coordinates } from "@apptypes/app/coordinate-type";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -41,8 +42,10 @@ const ZOOM_LEVELS = {
   Street: 17,
 };
 
+const DEFAULT_MAP_CENTER = { lat: 49.57, lng: -120.333 };
+
 type MapClickHandlerProps = {
-  mode: "complaint" | "equipment" | "investigation";
+  mode: "complaint" | "equipment" | "investigation" | "inspection";
   complaintCoords: [number, number] | null;
   tempCoordinates: [number, number] | null;
   equipmentType: string;
@@ -107,12 +110,13 @@ const MapClickHandler: FC<MapClickHandlerProps> = ({
 };
 
 type MapModalProps = {
-  mode: "complaint" | "equipment";
+  mode: "complaint" | "equipment" | "investigation" | "inspection";
   close: () => void;
   submit: () => void;
   complaintCoords: [number, number] | null;
   equipmentCoords: [number, number] | null;
   equipmentType: string;
+  communityName?: string | null;
   setXCoordinate: (xCoord: string) => void;
   setYCoordinate: (yCoord: string) => void;
   syncCoordinates: (lat: string, log: string) => void;
@@ -125,6 +129,7 @@ export const MapModal: FC<MapModalProps> = ({
   complaintCoords,
   equipmentCoords,
   equipmentType,
+  communityName,
   setXCoordinate,
   setYCoordinate,
   syncCoordinates,
@@ -138,6 +143,7 @@ export const MapModal: FC<MapModalProps> = ({
   }>({ lat: 0, lng: 0 });
   const geocodedComplaintCoordinates = useAppSelector(selectGeocodedComplaintCoordinates);
   const [tempCoordinates, setTempCoordinates] = useState<[number, number] | null>(null);
+  const { center: communityCenter, isLoaded: isCommunityLoaded } = useGeocodedCenter(communityName);
 
   let zoomLevel = ZOOM_LEVELS.Province;
   if (mode === "equipment") {
@@ -145,10 +151,20 @@ export const MapModal: FC<MapModalProps> = ({
       zoomLevel = ZOOM_LEVELS.Street;
     } else if (geocodedComplaintCoordinates?.features?.length) {
       zoomLevel = ZOOM_LEVELS.Neighborhood;
+    } else if (communityCenter) {
+      zoomLevel = ZOOM_LEVELS.City;
     }
   } else if (mode === "complaint") {
     if (equipmentCoords) {
       zoomLevel = ZOOM_LEVELS.Neighborhood;
+    } else if (communityCenter) {
+      zoomLevel = ZOOM_LEVELS.City;
+    }
+  } else if (mode === "investigation" || mode === "inspection") {
+    if (complaintCoords) {
+      zoomLevel = ZOOM_LEVELS.Neighborhood;
+    } else if (communityCenter) {
+      zoomLevel = ZOOM_LEVELS.City;
     }
   }
 
@@ -166,6 +182,22 @@ export const MapModal: FC<MapModalProps> = ({
   }, [equipmentCoords]);
 
   useEffect(() => {
+    // Wait for the community lookup to finish so the map doesn't mount on the default center first
+    if (!isCommunityLoaded) {
+      return;
+    }
+
+    const fallbackCenter = communityCenter ?? DEFAULT_MAP_CENTER;
+
+    if (mode === "investigation" || mode === "inspection") {
+      if (complaintCoords) {
+        setMapCenterPosition({ lat: complaintCoords[1], lng: complaintCoords[0] });
+      } else {
+        setMapCenterPosition(fallbackCenter);
+      }
+      return;
+    }
+
     if (mode === "equipment" || (mode === "complaint" && equipmentCoords)) {
       if (complaintCoords) {
         setMapCenterPosition({ lat: complaintCoords[1], lng: complaintCoords[0] });
@@ -180,12 +212,12 @@ export const MapModal: FC<MapModalProps> = ({
             : 0;
         setMapCenterPosition({ lat: lat, lng: lng });
       } else {
-        setMapCenterPosition({ lat: 49.57, lng: -120.333 });
+        setMapCenterPosition(fallbackCenter);
       }
     } else {
-      setMapCenterPosition({ lat: 49.57, lng: -120.333 });
+      setMapCenterPosition(fallbackCenter);
     }
-  }, [complaintCoords]);
+  }, [complaintCoords, communityCenter, isCommunityLoaded]);
 
   // Save coordinates and close modal
   const handleSaveCoordinates = () => {
