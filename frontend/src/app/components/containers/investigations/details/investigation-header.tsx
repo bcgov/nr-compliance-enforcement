@@ -2,12 +2,12 @@ import { FC, useState, useMemo, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Alert, Button, Dropdown } from "react-bootstrap";
 import { useInvestigationSearch } from "@/app/components/containers/investigations/hooks/use-investigation-search";
-import { Investigation, UpdateInvestigationInput } from "@/generated/graphql";
+import { Investigation, InvestigationParty, Task, UpdateInvestigationInput } from "@/generated/graphql";
 import { InvestigationTabs } from "@/app/components/containers/investigations/details/investigation-navigation";
 import { applyStatusClass } from "@/app/common/methods";
 import { gql } from "graphql-request";
 import { useGraphQLMutation } from "@/app/graphql/hooks/useGraphQLMutation";
-import { ToggleError, ToggleSuccess } from "@/app/common/toast";
+import { DismissToast, TOAST_POSITION, ToggleError, ToggleInformation, ToggleSuccess } from "@/app/common/toast";
 import { ChangeStatusModal, StatusChangeAdvisory } from "@/app/components/common/change-status-modal";
 import { InvestigationAssignModal } from "@/app/components/containers/investigations/details/investigation-assign-modal";
 import { useForm } from "@tanstack/react-form";
@@ -17,6 +17,12 @@ import { hasInvestigationAccess } from "@/app/components/containers/investigatio
 import { FEATURE_TYPES } from "@/app/constants/feature-flag-types";
 import { MANAGE_INVESTIGATION_COLLABORATORS } from "@/app/types/modal/modal-types";
 import { useModalDirtyWarning } from "@/app/hooks/use-unsaved-changes-warning";
+import { selectCurrentDownload } from "@/app/store/reducers/bulk-download";
+import { createDownloadProgressHandler } from "@/app/common/attachment-download-helper";
+import { ExportInvestigationModal } from "@/app/components/modal/instances/export-investigation-modal";
+import { InvestigationExportSection } from "@/app/types/exports/investigation-export-section";
+import { useInvestigationExportAvailability } from "@/app/components/containers/investigations/hooks/use-investigation-export-availability";
+import { exportEntireInvestigation } from "@/app/store/reducers/investigation-export-thunks";
 
 const UPDATE_INVESTIGATION = gql`
   mutation UpdateInvestigation($investigationGuid: String!, $input: UpdateInvestigationInput!) {
@@ -56,6 +62,13 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [showAssignModal, setShowAssignModal] = useState(false);
 
+  const [showExportModal, setShowExportModal] = useState(false);
+  // Only checked while the export modal is open
+  const exportAvailability = useInvestigationExportAvailability(investigation, showExportModal);
+  const currentDownload = useAppSelector(selectCurrentDownload);
+  const isDownloadInProgress =
+    !!investigation?.investigationGuid && currentDownload?.downloadId === investigation.investigationGuid;
+
   const updateStatusMutation = useGraphQLMutation(UPDATE_INVESTIGATION, {
     onSuccess: () => {
       ToggleSuccess("Investigation status updated successfully");
@@ -85,6 +98,42 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
 
   const handleOpenAssignModal = () => setShowAssignModal(true);
   const handleCloseAssignModal = () => setShowAssignModal(false);
+
+  const handleOpenExportModal = () => setShowExportModal(true);
+  const handleCloseExportModal = () => setShowExportModal(false);
+
+  const handleExport = async (sections: InvestigationExportSection[]) => {
+    if (!investigation?.investigationGuid || isDownloadInProgress) return;
+
+    let toastId: ReturnType<typeof ToggleInformation> | undefined;
+    try {
+      toastId = ToggleInformation("Download in progress, do not close the NatSuite application.", {
+        position: TOAST_POSITION,
+        autoClose: false,
+        closeOnClick: false,
+        closeButton: false,
+        draggable: false,
+      });
+
+      const onProgress = createDownloadProgressHandler(toastId);
+
+      await dispatch(
+        exportEntireInvestigation(
+          investigation.investigationGuid,
+          investigation.name,
+          (investigation.tasks as Task[]) ?? [],
+          (investigation.parties as InvestigationParty[]) ?? [],
+          sections,
+          onProgress,
+        ),
+      );
+    } catch (error) {
+      console.error("Investigation export error:", error);
+      ToggleError("Download failed. Please try again.");
+    } finally {
+      if (toastId !== undefined) DismissToast(toastId);
+    }
+  };
 
   const openManageCollaboratorsModal = () => {
     dispatch(
@@ -223,6 +272,15 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
                         <span>Manage collaborators</span>
                       </Dropdown.Item>
                     )}
+                    <Dropdown.Item
+                      as="button"
+                      id="export-investigation-button"
+                      onClick={handleOpenExportModal}
+                      disabled={!investigation || isDownloadInProgress}
+                    >
+                      <i className="bi bi-download"></i>
+                      <span>Export investigation</span>
+                    </Dropdown.Item>
                   </Dropdown.Menu>
                 </Dropdown>
               </div>
@@ -248,18 +306,18 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
                   <span>Update status</span>
                 </Button>
 
-                {showInvestigationCollaboration && (
-                  <Dropdown className="comp-header-kebab-menu">
-                    <Dropdown.Toggle
-                      aria-label="Actions Menu"
-                      variant="outline-light"
-                      className="kebab-btn"
-                      id="dropdown-basic"
-                    >
-                      <i className="bi bi-three-dots-vertical"></i>
-                      <span>More actions</span>
-                    </Dropdown.Toggle>
-                    <Dropdown.Menu align="end">
+                <Dropdown className="comp-header-kebab-menu">
+                  <Dropdown.Toggle
+                    aria-label="Actions Menu"
+                    variant="outline-light"
+                    className="kebab-btn"
+                    id="dropdown-basic"
+                  >
+                    <i className="bi bi-three-dots-vertical"></i>
+                    <span>More actions</span>
+                  </Dropdown.Toggle>
+                  <Dropdown.Menu align="end">
+                    {showInvestigationCollaboration && (
                       <Dropdown.Item
                         as="button"
                         id="manage-collaborators-button"
@@ -269,9 +327,18 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
                         <i className="bi bi-people"></i>
                         <span>Manage collaborators</span>
                       </Dropdown.Item>
-                    </Dropdown.Menu>
-                  </Dropdown>
-                )}
+                    )}
+                    <Dropdown.Item
+                      as="button"
+                      id="export-investigation-button"
+                      onClick={handleOpenExportModal}
+                      disabled={!investigation || isDownloadInProgress}
+                    >
+                      <i className="bi bi-download"></i>
+                      <span>Export investigation</span>
+                    </Dropdown.Item>
+                  </Dropdown.Menu>
+                </Dropdown>
               </div>
             </div>
           </div>
@@ -308,6 +375,16 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
         onHide={handleCloseAssignModal}
         investigationLeadAgency={investigation?.leadAgency || ""}
         isSaving={updateStatusMutation.isPending}
+      />
+
+      <ExportInvestigationModal
+        show={showExportModal}
+        onHide={handleCloseExportModal}
+        onExport={handleExport}
+        availableSections={exportAvailability.availableSections}
+        uncheckedSections={exportAvailability.uncheckedSections}
+        isComsAccessError={exportAvailability.isComsAccessError}
+        isLoading={exportAvailability.isLoading}
       />
     </>
   );

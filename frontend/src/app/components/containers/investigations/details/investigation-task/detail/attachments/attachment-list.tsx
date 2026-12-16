@@ -90,6 +90,14 @@ export const TaskAttachmentList: FC<TaskAttachmentListProps> = ({
       renderCell: (attachment) => attachment.takenByName ?? "-",
     },
     {
+      label: "Uploaded by",
+      headerClassName: "comp-cell-width-150 comp-cell-min-width-150",
+      cellClassName: "comp-cell-width-150 comp-cell-min-width-150 align-middle",
+      isSortable: true,
+      getValue: (attachment) => attachment.uploadedByName ?? "",
+      renderCell: (attachment) => attachment.uploadedByName ?? "-",
+    },
+    {
       label: "Location",
       headerClassName: "comp-cell-width-175 comp-cell-min-width-175",
       cellClassName: "comp-cell-width-160 comp-cell-min-width-160 align-middle",

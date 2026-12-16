@@ -12,19 +12,9 @@ type Props = {
   tasks?: Task[];
   toggleShowMobileFilters: MouseEventHandler;
   toggleShowDesktopFilters: MouseEventHandler;
-  onExport: () => void;
-  isExportDisabled: boolean;
-  isExportInProgress: boolean;
 };
 
-export const ExhibitsFilterBar: FC<Props> = ({
-  tasks = [],
-  toggleShowMobileFilters,
-  toggleShowDesktopFilters,
-  onExport,
-  isExportDisabled,
-  isExportInProgress,
-}) => {
+export const ExhibitsFilterBar: FC<Props> = ({ tasks = [], toggleShowMobileFilters, toggleShowDesktopFilters }) => {
   const { searchValues, setValues, clearValues, resetFilters, isDefaultFilters } = useExhibitsSearch();
   const [searchInput, setSearchInput] = useState<string>(searchValues.search || "");
   const officers = useAppSelector(selectOfficers);
@@ -231,18 +221,6 @@ export const ExhibitsFilterBar: FC<Props> = ({
             Reset
           </Button>
         )}
-
-        <Button
-          id="exhibits-export-btn"
-          variant="outline-primary"
-          size="sm"
-          className="icon-start ms-auto"
-          onClick={onExport}
-          disabled={isExportDisabled || isExportInProgress}
-        >
-          <i className="bi bi-download"></i>
-          <span className="ms-1">{isExportInProgress ? "Exporting..." : "Export exhibit data"}</span>
-        </Button>
       </div>
     </div>
   );

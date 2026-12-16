@@ -68,6 +68,8 @@ export interface FileWithPresignedUrl {
   url: string;
   folder?: string;
   isChefsAttachment?: boolean;
+  // A file that couldn't be generated: its placeholder is still zipped, but it counts as failed in the summary
+  isErrorPlaceholder?: boolean;
 }
 
 export interface BulkDownloadProgressEvent {
@@ -76,7 +78,7 @@ export interface BulkDownloadProgressEvent {
   overallPercent: number;
   fileName: string;
   retryAttempt?: number;
-  phase: "downloading" | "compressing" | "finalizing";
+  phase: "generating" | "downloading" | "compressing" | "finalizing";
 }
 
 export type BulkDownloadProgressCallback = (event: BulkDownloadProgressEvent) => void;
@@ -105,12 +107,14 @@ export const bulkDownload =
     additionalFiles?: FileWithPresignedUrl[],
     onProgress?: BulkDownloadProgressCallback,
     attachmentType?: AttachmentEnum,
+    // Set when the caller already marked this download as in progress, e.g. while it generated the files to include
+    isAlreadyReserved = false,
   ): AppThunk<Promise<void>> =>
   async (dispatch, getState) => {
     const isBulkDownloadInProgress = selectIsBulkDownloadInProgress(getState());
 
     // Prevent concurrent downloads
-    if (isBulkDownloadInProgress) {
+    if (isBulkDownloadInProgress && !isAlreadyReserved) {
       ToggleError("A download is already in progress. Please wait.");
       return;
     }
@@ -280,6 +284,9 @@ async function getFileSizes(
   }
 }
 
+// Files generated in the browser (PDFs, ledgers, error placeholders) are served from object URLs
+const isInMemoryFile = (file: FileWithPresignedUrl): boolean => file.url.startsWith("blob:");
+
 /**
  * Create ZIP file using zip.js
  */
@@ -355,13 +362,18 @@ async function createZipWithZipJs(
 
     try {
       const result = await processSingleFile(file, zipWriter, updateFileProgress, showCompressing);
-      completedFiles++;
+      if (file.isErrorPlaceholder) {
+        failedFiles++;
+        failedFileNames.push(file.name);
+      } else {
+        completedFiles++;
+      }
       processedFileCount++;
       completedBytes += fileSizeHint > 0 ? fileSizeHint : result.bytesProcessed;
       totalBytesProcessed += result.bytesProcessed;
 
-      // Pause briefly between files to allow memory cleanup
-      if (i + 1 < files.length) {
+      // Pause briefly between files to allow memory cleanup; not needed after a file that was already in memory
+      if (i + 1 < files.length && !isInMemoryFile(file)) {
         await new Promise((resolve) => setTimeout(resolve, CONFIG.MEMORY_CLEANUP_DELAY_MS));
       }
     } catch (error) {
@@ -629,7 +641,8 @@ async function addErrorPlaceholder(
       `Retry Attempts: ${CONFIG.MAX_RETRIES}\n\n`;
 
     const folderPrefix = file.folder ? `${file.folder}/` : "";
-    const errorPath = `ERROR_${folderPrefix}${file.name}.txt`;
+    // Kept in the same folder as the file it replaces, matching the export's generated-file placeholders
+    const errorPath = `${folderPrefix}ERROR_${file.name}.txt`;
     await zipWriter.add(errorPath, new zip.TextReader(errorMessage), { level: 0 });
   } catch (placeholderError) {
     console.error(`Could not add error placeholder:`, placeholderError);
@@ -648,7 +661,7 @@ function showCompletionSummary(
 
     ToggleWarning(
       `Downloaded ${completedFiles} of ${totalFiles} files. ` +
-        `${failedFiles} failed after ${CONFIG.MAX_RETRIES} retry attempts.`,
+        `${failedFiles} files could not be included. See the ERROR files in the zip.`,
       { autoClose: false },
     );
   } else {
