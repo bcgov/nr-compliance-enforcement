@@ -1,5 +1,4 @@
 import { FC, useState } from "react";
-import { gql } from "graphql-request";
 import { useParams } from "react-router-dom";
 import { useGraphQLQuery } from "@/app/graphql/hooks";
 import { useGraphQLMutation } from "@/app/graphql/hooks/useGraphQLMutation";
@@ -12,7 +11,6 @@ import { RootState } from "@/app/store/store";
 import { selectOfficersByAgency } from "@/app/store/reducers/officer";
 import { useAppDispatch, useAppSelector } from "@/app/hooks/hooks";
 import { appUserGuid, openModal } from "@/app/store/reducers/app";
-import { exportContinuationReport } from "@/app/store/reducers/documents-thunks";
 import { RichTextRenderer } from "@/app/components/common/rich-text-renderer";
 import { ToggleError, ToggleSuccess } from "@/app/common/toast";
 import { ActivityNoteEditor, SAVE_ACTIVITY_NOTE } from "@/app/components/common/activity-note";
@@ -24,25 +22,7 @@ import { useModalDirtyWarning } from "@/app/hooks/use-unsaved-changes-warning";
 import { ADD_EDIT_ACTIVITY_NOTE } from "@/app/types/modal/modal-types";
 import { EditButton } from "@/app/components/common/comp-table-edit-column";
 import { ActivityNoteEnum } from "@/app/types/app/activity-note";
-
-const GET_REPORTS = gql`
-  query GetActivityNotes($investigationGuid: String!, $activityNoteCode: String) {
-    getActivityNotes(investigationGuid: $investigationGuid, activityNoteCode: $activityNoteCode) {
-      activityNoteGuid
-      activityNoteCode
-      investigationGuid
-      contentJson
-      contentText
-      actionedDate
-      actionedTime
-      reportedTimestamp
-      actionedAppUserGuidRef
-      reportedAppUserGuidRef
-      editedTimestamp
-      editedAppUserGuidRef
-    }
-  }
-`;
+import { GET_REPORTS } from "./continuation-queries";
 
 const SORT_NEWEST_FIRST: Option = { value: "newest", label: "Newest to oldest" };
 const SORT_OLDEST_FIRST: Option = { value: "oldest", label: "Oldest to newest" };
@@ -206,16 +186,6 @@ export const InvestigationContinuation: FC<InvestigationContinuationProps> = ({ 
         style={{ justifyContent: "flex-start" }}
       >
         <h2>Continuation report</h2>
-        <Button
-          variant="outline-primary"
-          size="sm"
-          id="details-screen-export-continuation-report-button"
-          onClick={() => dispatch(exportContinuationReport(investigationGuid))}
-          disabled={!investigationGuid || reports?.length === 0}
-        >
-          <i className="bi bi-download"></i>
-          <span>Download report</span>
-        </Button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">

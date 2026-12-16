@@ -18,8 +18,8 @@ import {
   DetailField,
   DetailSection,
 } from "@/app/components/containers/parties/view/party-detail/party-detail-primatives";
-import { exportParty } from "@/app/store/reducers/documents-thunks";
 import { useAppDispatch } from "@/app/hooks/hooks";
+import { exportParty } from "@/app/store/reducers/investigation-export-thunks";
 
 export const GET_PARTY = gql`
   query GetParty($partyIdentifier: String!) {

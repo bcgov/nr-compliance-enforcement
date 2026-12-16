@@ -1,12 +1,16 @@
 import { useEffect, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { getDisplayFilename, Attachment, fetchAttachmentsWithMetadata } from "@common/attachment-utils";
+import {
+  getDisplayFilename,
+  Attachment,
+  fetchAttachmentsWithMetadata,
+  prepareInvestigationAttachments,
+} from "@common/attachment-utils";
 import { InvestigationParty, Task } from "@/generated/graphql";
 import { SORT_TYPES } from "@constants/sort-direction";
 import { attachmentUploadComplete$ } from "@/app/types/events/attachment-events";
 import { selectOfficers } from "@/app/store/reducers/officer";
 import { useAppSelector } from "@/app/hooks/hooks";
-import { getPartyName } from "@/app/common/party-name";
 
 interface UseInvestigationAttachmentsParams {
   investigationIdentifier: string;
@@ -21,6 +25,7 @@ interface UseInvestigationAttachmentsParams {
   pageSize: number;
   enabled?: boolean;
   taskId?: string;
+  staleTime?: number;
 }
 
 export interface InvestigationAttachmentsResult {
@@ -29,6 +34,7 @@ export interface InvestigationAttachmentsResult {
   allAttachments: Attachment[];
   totalCount: number;
   isLoading: boolean;
+  isFetching: boolean;
   isError: boolean;
   error: Error | null;
 }
@@ -60,6 +66,7 @@ export const useInvestigationAttachments = (
     pageSize,
     enabled = true,
     taskId,
+    staleTime = 5 * 60 * 1000, // 5 minutes
   } = params;
 
   const officers = useAppSelector(selectOfficers);
@@ -68,7 +75,7 @@ export const useInvestigationAttachments = (
     queryKey: ["investigation-attachments-all", investigationIdentifier, taskId],
     queryFn: () => fetchAttachmentsWithMetadata(investigationIdentifier, taskId, undefined, true),
     enabled: enabled && !!investigationIdentifier,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime,
     gcTime: 10 * 60 * 1000, // 10 minutes
   });
 
@@ -86,31 +93,7 @@ export const useInvestigationAttachments = (
   const attachmentResults = useMemo(() => {
     const attachments = query.data ?? [];
 
-    // Get task numbers, match "taken by" against officers then parties, and "uploaded by" against officers
-    let items: Attachment[] = attachments.map((attachment) => {
-      const task = attachment.taskId ? tasks.find((t) => t.taskIdentifier === attachment.taskId) : undefined;
-      const officer = officers?.find((o) => o.app_user_guid === attachment.takenBy);
-      const party = parties.find((p) => p.partyIdentifier === attachment.takenBy);
-      let takenByName: string | null = null;
-      if (officer) {
-        takenByName = `${officer.last_name}, ${officer.first_name}`;
-      } else if (party) {
-        takenByName = getPartyName(party);
-      }
-      const uploader = attachment.uploadedBy
-        ? officers?.find((o) => o.app_user_guid === attachment.uploadedBy)
-        : undefined;
-      return {
-        ...attachment,
-        taskNumber: task?.taskNumber,
-        takenByName,
-        uploadedByName: uploader ? `${uploader.last_name}, ${uploader.first_name}` : null,
-      };
-    });
-
-    // Filter to only include attachments belonging to the provided tasks or enforcement actions
-    const taskIdentifiers = new Set(tasks.map((t) => t.taskIdentifier));
-    items = items.filter((a) => a.enforcementActionId || (a.taskId && taskIdentifiers.has(a.taskId)));
+    let items: Attachment[] = prepareInvestigationAttachments(attachments, tasks, parties, officers);
 
     // Filter by search term
     if (search) {
@@ -240,6 +223,7 @@ export const useInvestigationAttachments = (
     allAttachments: query.data ?? [],
     totalCount: attachmentResults.totalCount,
     isLoading: query.isLoading,
+    isFetching: query.isFetching,
     isError: query.isError,
     error: query.error,
   };
