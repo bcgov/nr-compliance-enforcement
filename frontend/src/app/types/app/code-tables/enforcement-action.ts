@@ -5,4 +5,5 @@ export interface EnforcementActionType {
   displayOrder: number;
   activeInd: boolean;
   agencyCode: string;
+  noEnforcementActionIndicator: boolean;
 }

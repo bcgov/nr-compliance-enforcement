@@ -25,6 +25,7 @@ import {
   selectAdministrativePenaltyStatuses,
   selectCourtProsecutionStatuses,
   selectEnforcementActionsByAgency,
+  selectNoEnforcementActionCodes,
   selectOrderStatuses,
   selectOrderTypes,
   selectSanctionStatuses,
@@ -52,7 +53,8 @@ import { PARTY_DUPLICATE_MESSAGE } from "@/app/components/containers/parties/for
 import { joinWithAnd } from "@/app/common/methods";
 import Option from "@apptypes/app/option";
 import {
-  NON_EA_DECISION_CODES,
+  NO_ENFORCEMENT_ACTION,
+  NO_ENFORCEMENT_ACTION_LABEL,
   CODE_WARNING,
   CODE_VIOLATION_TICKET,
   CODE_ADMINISTRATIVE_SANCTION,
@@ -233,6 +235,7 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
   const officersInAgency = useAppSelector((state) => selectOfficersByAgency(state, agency));
   const enforcementActionSelector = useMemo(() => selectEnforcementActionsByAgency(agency), [agency]);
   const enforcementActionOptions = useAppSelector(enforcementActionSelector);
+  const noEnforcementActionCodes = useAppSelector(selectNoEnforcementActionCodes);
   const ticketOutcomeOptions = useAppSelector(selectTicketOutcomes);
   const ticketTypeOptions = useAppSelector(selectTicketTypes);
   const sanctionTypeOptions = useAppSelector(selectSanctionTypes);
@@ -252,40 +255,45 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
   const [ticketAttachmentNames, setTicketAttachmentNames] = useState<AttachmentSectionNames>(EMPTY_SECTION_NAMES);
   const [nocAttachmentNames, setNocAttachmentNames] = useState<AttachmentSectionNames>(EMPTY_SECTION_NAMES);
 
+  const noEnforcementActionReasonOptions = useMemo(
+    () =>
+      enforcementActionOptions
+        .filter((opt) => noEnforcementActionCodes.has(opt.value ?? ""))
+        .sort((a, b) => (a.label ?? "").localeCompare(b.label ?? "")),
+    [enforcementActionOptions, noEnforcementActionCodes],
+  );
+
   const enforcementActionSelectOptions = useMemo(() => {
-    return enforcementActionOptions.map((opt) => {
-      const isDisabled = isRestrictedToCommentDecisions && !NON_EA_DECISION_CODES.has(opt.value ?? "");
-      if (!isDisabled) return opt;
+    const enforcementActions = enforcementActionOptions
+      .filter((opt) => !noEnforcementActionCodes.has(opt.value ?? ""))
+      .map((opt) => {
+        if (!isRestrictedToCommentDecisions) return opt;
 
-      return {
-        ...opt,
-        isDisabled,
-        labelElement: <span className="enforcement-action-decision-option-disabled">{opt.label}</span>,
-      };
-    });
-  }, [enforcementActionOptions, isRestrictedToCommentDecisions]);
+        return {
+          ...opt,
+          isDisabled: true,
+          labelElement: <span className="enforcement-action-decision-option-disabled">{opt.label}</span>,
+        };
+      });
+    return [{ value: NO_ENFORCEMENT_ACTION, label: NO_ENFORCEMENT_ACTION_LABEL }, ...enforcementActions];
+  }, [enforcementActionOptions, noEnforcementActionCodes, isRestrictedToCommentDecisions]);
 
-  const dividerIndex = enforcementActionSelectOptions.findIndex((opt) => opt.value === CODE_ADMINISTRATIVE_PENALTY);
-  const enforcementActionSelectGroups =
-    dividerIndex === -1
-      ? enforcementActionSelectOptions
-      : [
-          { options: enforcementActionSelectOptions.slice(0, dividerIndex) },
-          { options: enforcementActionSelectOptions.slice(dividerIndex) },
-        ];
+  const enforcementActionSelectGroups = [
+    { options: enforcementActionSelectOptions.slice(0, 1) },
+    { options: enforcementActionSelectOptions.slice(1) },
+  ];
 
   const officerOptions = [...(officersInAgency ?? [])].map((o) => toOfficerOption(o));
 
-  const [selectedCode, setSelectedCode] = useState(
-    enforcementAction?.enforcementActionCode?.enforcementActionCode ?? "",
-  ); //selected decision code
+  const savedCode = enforcementAction?.enforcementActionCode?.enforcementActionCode ?? "";
+  const isSavedNoEnforcementAction = noEnforcementActionCodes.has(savedCode);
+  const [selectedCode, setSelectedCode] = useState(isSavedNoEnforcementAction ? NO_ENFORCEMENT_ACTION : savedCode);
   const [hasDecision, setHasDecision] = useState(!!selectedCode);
 
-  const isNonEADecision = NON_EA_DECISION_CODES.has(selectedCode);
+  const isNonEADecision = selectedCode === NO_ENFORCEMENT_ACTION;
   const isWarning = selectedCode === CODE_WARNING;
   const isViolationTicket = selectedCode === CODE_VIOLATION_TICKET;
   const showNocAttachments = isViolationTicket && showNoticeOfCancellation;
-  // Unfounded/Unsolved decisions have no attachments
   const showAttachments = hasDecision && !isNonEADecision;
   const isAdministrativeSanction = selectedCode === CODE_ADMINISTRATIVE_SANCTION;
   const isOrder = selectedCode === CODE_ORDER;
@@ -325,7 +333,8 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
       servingOfficer: enforcementAction?.appUserIdentifier ?? primaryInvestigatorGuid ?? "",
       issuingOfficer: enforcementAction?.issuingOfficerIdentifier ?? primaryInvestigatorGuid ?? "",
       dateServed: parseUTCDateToLocal(enforcementAction?.dateServed) ?? new Date(),
-      enforcementActionCode: enforcementAction?.enforcementActionCode?.enforcementActionCode ?? "",
+      enforcementActionCode: isSavedNoEnforcementAction ? NO_ENFORCEMENT_ACTION : savedCode,
+      noEnforcementActionReason: isSavedNoEnforcementAction ? savedCode : "",
       comment: enforcementAction?.comment ?? "",
       // Violation Ticket
       ticketTypeCode: enforcementAction?.ticket?.ticketTypeCode ?? "",
@@ -487,12 +496,16 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
     }
   };
 
-  // Comment applies to Unfounded/Unsolved plus other decisions
+  const getDecisionCode = (value: FormValues) =>
+    value.enforcementActionCode === NO_ENFORCEMENT_ACTION
+      ? value.noEnforcementActionReason
+      : value.enforcementActionCode;
+
   const buildCommentField = (value: FormValues) => ({
     comment: hasCommentField ? value.comment : null,
   });
 
-  // Issuing officer/date served apply to every decision except Unfounded/Unsolved
+  // Issuing officer/date served apply to every decision except "No enforcement action"
   const buildMutualFields = (value: FormValues) => ({
     issuingOfficerIdentifier: isNonEADecision ? null : value.issuingOfficer,
     dateServed:
@@ -580,7 +593,7 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
         if (isEdit) {
           const input: UpdateEnforcementActionInput = {
             enforcementActionIdentifier: enforcementAction!.enforcementActionIdentifier,
-            enforcementActionCode: value.enforcementActionCode,
+            enforcementActionCode: getDecisionCode(value),
             dateIssued: formatDateObjectAsString(value.dateIssued, { format: "date" }),
             appUserIdentifier: value.servingOfficer,
             ...buildMutualFields(value),
@@ -594,7 +607,7 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
           const input: CreateEnforcementActionInput = {
             contraventionIdentifier: contravention?.contraventionIdentifier ?? "",
             partyIdentifier: party?.partyIdentifier,
-            enforcementActionCode: value.enforcementActionCode,
+            enforcementActionCode: getDecisionCode(value),
             dateIssued: formatDateObjectAsString(value.dateIssued, { format: "date" }),
             appUserIdentifier: value.servingOfficer,
             ...buildMutualFields(value),
@@ -841,12 +854,15 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
                 value={enforcementActionSelectOptions.find((opt) => opt.value === field.state.value)}
                 onChange={(option) => {
                   const newCode = option?.value ?? "";
-                  // The comment field is shared across decision types (Unfounded/Unsolved plus
+                  // The comment field is shared across decision types ("No enforcement action" plus
                   // Administrative Sanction/Restorative Justice/Administrative Penalty) - clear it
                   // when the decision type changes so a comment written for one decision can't be
                   // carried over and saved against a different one.
                   if (newCode !== selectedCode) {
                     form.setFieldValue("comment", "");
+                  }
+                  if (newCode !== NO_ENFORCEMENT_ACTION) {
+                    form.setFieldValue("noEnforcementActionReason", "");
                   }
                   field.handleChange(newCode);
                   setSelectedCode(newCode);
@@ -861,6 +877,15 @@ export const EnforcementActionForm: FC<EnforcementActionFormProps> = ({
             )}
           />
         </div>
+        {isNonEADecision && (
+          <div className="col-6">
+            {renderSelectField("noEnforcementActionReason", "Reason", noEnforcementActionReasonOptions, {
+              id: "enforcement-action-no-enforcement-action-reason",
+              required: true,
+              placeholder: "Select reason",
+            })}
+          </div>
+        )}
         {isAdministrativeSanction && (
           <div className="col-6">
             {renderSelectField("sanctionTypeCode", "Sanction type", sanctionTypeOptions, {
