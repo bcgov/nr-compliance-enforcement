@@ -1,8 +1,5 @@
 name: PR Validate
 
-permissions:
-  pull-requests: write
-
 on:
   pull_request:
     types: [edited, opened, synchronize, reopened, ready_for_review]
@@ -14,6 +11,7 @@ jobs:
   get-deployment-number:
     name: Get Deployment
     runs-on: ubuntu-22.04
+    permissions: {}
     outputs:
       deployment-number: ${{ steps.get-deployment-number.outputs.DEPLOYMENT_NUMBER }}
     steps:
@@ -28,6 +26,7 @@ jobs:
   get-pr-creation-timestamp:
     name: Get PR Creation
     runs-on: ubuntu-22.04
+    permissions: {}
     outputs:
       pr-creation-timestamp: ${{ steps.get-pr-creation-timestamp.outputs.PR_CREATION_TIMESTAMP }}
     steps:
@@ -43,19 +42,30 @@ jobs:
     name: Validate PR
     needs: [get-deployment-number, get-pr-creation-timestamp]
     if: (! github.event.pull_request.draft)
-    uses: bcgov/quickstart-openshift-helpers/.github/workflows/.pr-validate.yml@0b8121a528aaa05ef8def2f79be9081691dfe98a # v0.9.0
-    with:
-      markdown_links: |
-        - [Frontend](https://f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite-frontend.apps.emerald.devops.gov.bc.ca)
-        - [GitOps App](https://gitops-shared.apps.emerald.devops.gov.bc.ca/applications/f208ae-tools/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite)
-        - [GitOps E2E Logs](https://gitops-shared.apps.emerald.devops.gov.bc.ca/applications/f208ae-tools/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite?resource=&node=batch/Job/f208ae-dev/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-e2e-playwright/0&tab=logs) 
-        - [E2E Reports](https://f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite-e2e.apps.emerald.devops.gov.bc.ca/playwright/)
-        - [Developer Branch for Infrastructure Changes](https://github.com/bcgov-c/tenant-gitops-f208ae/tree/dev-${{ needs.get-deployment-number.outputs.deployment-number }}-${{ needs.get-pr-creation-timestamp.outputs.pr-creation-timestamp }})
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: bcgov/actions/pr-validate@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
+        with:
+          lint: warn
+          markdown: |
+            - [Frontend](https://f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite-frontend.apps.emerald.devops.gov.bc.ca)
+            - [GitOps App](https://gitops-shared.apps.emerald.devops.gov.bc.ca/applications/f208ae-tools/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite)
+            - [GitOps E2E Logs](https://gitops-shared.apps.emerald.devops.gov.bc.ca/applications/f208ae-tools/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite?resource=&node=batch/Job/f208ae-dev/f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-e2e-playwright/0&tab=logs) 
+            - [E2E Reports](https://f208ae-dev-${{ needs.get-deployment-number.outputs.deployment-number }}-natsuite-e2e.apps.emerald.devops.gov.bc.ca/playwright/)
+            - [Developer Branch for Infrastructure Changes](https://github.com/bcgov-c/tenant-gitops-f208ae/tree/dev-${{ needs.get-deployment-number.outputs.deployment-number }}-${{ needs.get-pr-creation-timestamp.outputs.pr-creation-timestamp }})
 
   results:
     name: Validate Results
     if: always()
     needs: [validate]
     runs-on: ubuntu-22.04
+    permissions:
+      actions: read
+      checks: read
     steps:
-      - run: echo "Success!"
+      - uses: bcgov/actions/workflow-results@4e1b94f9b87caa951ea18ff325024fd144b97c12 # v1.0.0
+        with:
+          needs: ${{ toJson(needs) }}
