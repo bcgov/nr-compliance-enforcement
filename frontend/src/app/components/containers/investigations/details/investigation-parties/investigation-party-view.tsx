@@ -15,7 +15,7 @@ import {
 } from "@/app/components/containers/parties/view/party-detail/party-detail-primatives";
 import { PartyBadges } from "@/app/components/containers/parties/party-badges";
 import { PartyHistoryTab, PartyTabs } from "@/app/components/containers/parties/view";
-import { exportParty } from "@/app/store/reducers/documents-thunks";
+import { exportParty } from "@/app/store/reducers/investigation-export-thunks";
 
 interface PartyDetailProps {
   party: InvestigationParty;

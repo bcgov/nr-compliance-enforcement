@@ -24,7 +24,6 @@ import {
   LINK_COMPLAINT,
   CREATE_ADD_CASE,
 } from "@apptypes/modal/modal-types";
-import { exportComplaint, exportComplaintWithAttachments } from "@store/reducers/documents-thunks";
 import { FEATURE_TYPES } from "@constants/feature-flag-types";
 import { selectCanAccessCases, selectComplaintAssessmentApplies } from "@/app/access/module-access";
 import { setIsInEdit } from "@/app/store/reducers/complaint-outcomes";
@@ -39,6 +38,7 @@ import { DismissToast, TOAST_POSITION, ToggleError, ToggleInformation } from "@/
 import { createDownloadProgressHandler } from "@/app/common/attachment-download-helper";
 import { formatDateObjectAsString, parseUTCTimestampToLocal } from "@/app/common/date-utils";
 import { CollaboratorsTooltip } from "@/app/components/common/collaborators-tooltip";
+import { exportComplaint, exportComplaintWithAttachments } from "@/app/store/reducers/complaint-export-thunks";
 
 interface ComplaintHeaderProps {
   id: string;

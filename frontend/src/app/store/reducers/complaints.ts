@@ -43,7 +43,6 @@ import { ComplaintMethodReceivedType } from "@apptypes/app/code-tables/complaint
 import { LinkedComplaint } from "@/app/types/app/complaints/linked-complaint";
 import { getUserAgency } from "@/app/service/user-service";
 import { Collaborator } from "@apptypes/app/complaints/collaborator";
-import { generateExportComplaintInputParams } from "@/app/store/reducers/documents-thunks";
 import { SectorComplaint } from "@/app/types/app/complaints/sector-complaint";
 import { getAttachments } from "@/app/store/reducers/attachments";
 import AttachmentEnum from "@/app/constants/attachment-enum";
@@ -51,6 +50,7 @@ import { formatDateObjectAsString, parseUTCDateToLocal } from "@/app/common/date
 import { CODE_TABLE_TYPES } from "@/app/constants/code-table-types";
 import { Species } from "@/app/types/app/code-tables/species";
 import { selectCodeTables } from "@/app/store/reducers/code-table-selectors";
+import { generateExportComplaintInputParams } from "@/app/store/reducers/complaint-export-thunks";
 
 type ComplaintDtoAlias = WildlifeComplaint | AllegationComplaint | GeneralIncidentComplaint | Complaint;
 
