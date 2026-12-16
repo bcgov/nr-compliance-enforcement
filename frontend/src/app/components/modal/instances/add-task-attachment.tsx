@@ -853,7 +853,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
                     <Form.Check
                       type="checkbox"
                       id="upload-to-party-checkbox"
-                      label="Also upload to party?"
+                      label="Attach a copy to party profile"
                       checked={!!field.state.value}
                       onChange={(e) => {
                         field.handleChange(e.target.checked);
