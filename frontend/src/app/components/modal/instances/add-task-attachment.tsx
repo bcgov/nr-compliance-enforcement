@@ -164,6 +164,8 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   // Display names of the files the selected party already has, on the investigation party and the shared party
   const [partyFileNames, setPartyFileNames] = useState<string[]>([]);
+  // Save waits for the party's file names, otherwise a matching photo could be replaced without a warning
+  const [isLoading, setIsLoading] = useState(false);
 
   // Form Definition
   const form = useForm({
@@ -236,38 +238,55 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
   // carry over from a previously selected party.
   useEffect(() => {
     resetPartyDuplicates();
+    setPartyFileNames([]);
     if (!selectedPartyIdentifier) {
-      setPartyFileNames([]);
+      setIsLoading(false);
       return;
     }
 
+    setIsLoading(true);
     let isCurrent = true;
     const selectedParty = (parties as InvestigationParty[]).find(
       (party) => party.partyIdentifier === selectedPartyIdentifier,
     );
 
     const loadPartyFileNames = async () => {
-      const [investigationPartyAttachments, sharedPartyAttachments] = await Promise.all([
-        dispatch(
-          getAttachments(
-            investigationIdentifier,
-            selectedPartyIdentifier,
-            AttachmentEnum.INVESTIGATION_PARTY_ATTACHMENT,
-            false,
+      try {
+        const [investigationPartyAttachments, sharedPartyAttachments] = await Promise.all([
+          dispatch(
+            getAttachments(
+              investigationIdentifier,
+              selectedPartyIdentifier,
+              AttachmentEnum.INVESTIGATION_PARTY_ATTACHMENT,
+              false,
+              true,
+            ),
           ),
-        ),
-        selectedParty?.partyReference
-          ? dispatch(getAttachments(selectedParty.partyReference, undefined, AttachmentEnum.PARTY_ATTACHMENT, false))
-          : Promise.resolve([]),
-      ]);
+          selectedParty?.partyReference
+            ? dispatch(
+                getAttachments(selectedParty.partyReference, undefined, AttachmentEnum.PARTY_ATTACHMENT, false, true),
+              )
+            : Promise.resolve([]),
+        ]);
 
-      // ignore a response for a party that is no longer selected
-      if (isCurrent) {
-        setPartyFileNames(
-          [...investigationPartyAttachments, ...sharedPartyAttachments].map((obj: COMSObject) =>
-            getDisplayFilename(obj.name),
-          ),
-        );
+        // ignore a response for a party that is no longer selected
+        if (isCurrent) {
+          setPartyFileNames(
+            [...investigationPartyAttachments, ...sharedPartyAttachments].map((obj: COMSObject) =>
+              getDisplayFilename(obj.name),
+            ),
+          );
+        }
+      } catch {
+        // without the party's file names a photo could be replaced without a warning, so the selection is cleared
+        if (isCurrent) {
+          ToggleError("Unable to check the party's existing photos. Select the party again to retry.");
+          form.setFieldValue("partyIdentifier", "");
+        }
+      } finally {
+        if (isCurrent) {
+          setIsLoading(false);
+        }
       }
     };
 
@@ -276,7 +295,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
     return () => {
       isCurrent = false;
     };
-  }, [selectedPartyIdentifier, parties, investigationIdentifier, dispatch, resetPartyDuplicates]);
+  }, [selectedPartyIdentifier, parties, investigationIdentifier, dispatch, resetPartyDuplicates, form]);
 
   // Orchestrates integration with TanStack Form and contains logic for tracking duplicates
   const onFileSelect = useCallback(
@@ -656,6 +675,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
             {isBlocked && (
               <AttachmentDuplicateWarning
                 fileNames={duplicateFileNames}
+                existsIn="on this task"
                 onCancel={() => {
                   reset();
                   form.setFieldValue("file", null);
@@ -880,6 +900,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
                     {isPartyBlocked && (
                       <AttachmentDuplicateWarning
                         fileNames={partyDuplicateFileNames}
+                        existsIn="on the selected party's profile"
                         onCancel={() => {
                           resetPartyDuplicates();
                           form.setFieldValue("partyIdentifier", "");
@@ -888,22 +909,24 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
                       />
                     )}
 
-                    <Alert
-                      variant="info"
-                      className="comp-complaint-details-alert mt-3 mb-0"
-                      id="upload-to-party-alert"
-                    >
-                      <div className="d-flex align-items-start gap-2">
-                        <i className="bi bi-info-circle" />
-                        <span>
-                          <strong>Shared with party profile</strong>
-                          <p className="mb-0">
-                            This photo will also be added to the selected party's profile. It will be visible to all
-                            NatSuite users, including users outside of your agency.
-                          </p>
-                        </span>
-                      </div>
-                    </Alert>
+                    {!isBlocked && !isPartyBlocked && (
+                      <Alert
+                        variant="info"
+                        className="comp-complaint-details-alert mt-3 mb-0"
+                        id="upload-to-party-alert"
+                      >
+                        <div className="d-flex align-items-start gap-2">
+                          <i className="bi bi-info-circle" />
+                          <span>
+                            <strong>Shared with party profile</strong>
+                            <p className="mb-0">
+                              This photo will also be added to the selected party's profile. It will be visible to all
+                              NatSuite users, including users outside of your agency.
+                            </p>
+                          </span>
+                        </div>
+                      </Alert>
+                    )}
                   </>
                 )}
               </>
@@ -936,7 +959,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
           onCancel={handleClose}
           onSave={handleSubmit}
           onDelete={() => setShowDeleteConfirm(true)}
-          isBlocked={isBlocked || isPartyBlocked}
+          isBlocked={isBlocked || isPartyBlocked || isLoading}
           onConfirmDelete={handleSubmit}
         />
       </Modal.Footer>

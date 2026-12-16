@@ -118,6 +118,7 @@ export const getAttachments =
     subIdentifier: string | undefined,
     attachmentType: AttachmentEnum,
     includeThumbnails: boolean = true,
+    throwOnError: boolean = false,
   ): AppThunk<Promise<COMSObject[]>> =>
   async (dispatch) => {
     const attachmentList: COMSObject[] = [];
@@ -187,6 +188,9 @@ export const getAttachments =
       }
       return attachmentList;
     } catch (error) {
+      if (throwOnError) {
+        throw error;
+      }
       console.error(error);
       ToggleError(`Error retrieving attachments`);
       return [];
