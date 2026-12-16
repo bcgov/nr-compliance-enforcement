@@ -51,7 +51,7 @@ import { Action, ThunkAction } from "@reduxjs/toolkit";
 import { format } from "date-fns";
 
 // How many PDFs are requested at once, so a large investigation doesn't flood the document service
-const PDF_REQUEST_CONCURRENCY = 4;
+const PDF_REQUEST_CONCURRENCY = 8;
 
 // Fetches the investigation's attachments for the export. A failure is returned rather than thrown, so the
 // sections that use attachments can carry on with a note saying what's missing
