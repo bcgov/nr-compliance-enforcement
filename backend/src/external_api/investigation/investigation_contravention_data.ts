@@ -270,7 +270,8 @@ const buildContraventionTable = (
       const decision = describe(codeMaps.enforcementActions, action.enforcementActionCode?.enforcementActionCode);
       const status = getDecisionStatus(action, codeMaps);
       return { label: "Decision", value: status ? `${decision} (${status})` : decision };
-    });
+    })
+    .filter((row) => row.value);
 
   const legislation = legislations.get(contravention.legislationIdentifierRef);
   return {
@@ -280,7 +281,7 @@ const buildContraventionTable = (
       // The contravention date is date-only; take the date part as-is so it never shifts with the time zone
       { label: "Date of contravention", value: contravention.date ? contravention.date.split("T")[0] : "" },
       { label: "Community", value: communityName(contravention.community) },
-      ...decisionRows,
+      ...(decisionRows.length ? decisionRows : [{ label: "Decision", value: "-" }]),
     ].filter((row) => row.value),
   };
 };
