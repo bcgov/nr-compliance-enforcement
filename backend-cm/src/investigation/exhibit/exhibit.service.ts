@@ -7,7 +7,6 @@ import { CreateUpdateExhibitInput, Exhibit, ExhibitFilters, ExhibitResult } from
 import { UserService } from "../../common/user.service";
 import { PaginationUtility } from "../../common/pagination.utility";
 import { withRlsTransaction } from "../../pg-session-extension/with-rls-transaction";
-import { InvestigationService } from "../investigation/investigation.service";
 import { TaskService } from "src/investigation/task/task.service";
 
 @Injectable()
