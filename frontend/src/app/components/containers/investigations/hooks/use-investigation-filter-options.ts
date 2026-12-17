@@ -1,7 +1,11 @@
 import { useMemo } from "react";
 import { useAppSelector } from "@hooks/hooks";
 import { selectInvestigationSourceCodeDropdown } from "@store/reducers/code-table";
-import { selectEnforcementActionsByAgency } from "@store/reducers/code-table-selectors";
+import { selectEnforcementActionsByAgency, selectNoEnforcementActionCodes } from "@store/reducers/code-table-selectors";
+import {
+  NO_ENFORCEMENT_ACTION,
+  NO_ENFORCEMENT_ACTION_LABEL,
+} from "@/app/components/containers/investigations/details/investigation-contravention/enforcement-action-constants";
 import {
   convertActsToGroupedOptions,
   convertLegislationToOption,
@@ -16,7 +20,20 @@ export const useInvestigationFilterOptions = (act: string | null) => {
   const sourceOptions = useAppSelector(selectInvestigationSourceCodeDropdown);
 
   const decisionSelector = useMemo(() => selectEnforcementActionsByAgency(userAgency), [userAgency]);
-  const decisionOptions = useAppSelector(decisionSelector);
+  const agencyDecisionOptions = useAppSelector(decisionSelector);
+  const noEnforcementActionCodes = useAppSelector(selectNoEnforcementActionCodes);
+
+  const { decisionOptions, decisionReasonOptions } = useMemo(() => {
+    const isReason = (option: { value: string }) => noEnforcementActionCodes.has(option.value);
+    const reasons = agencyDecisionOptions.filter(isReason).sort((a, b) => a.label.localeCompare(b.label));
+    return {
+      decisionOptions: [
+        ...(reasons.length ? [{ value: NO_ENFORCEMENT_ACTION, label: NO_ENFORCEMENT_ACTION_LABEL }] : []),
+        ...agencyDecisionOptions.filter((option) => !isReason(option)),
+      ],
+      decisionReasonOptions: reasons,
+    };
+  }, [agencyDecisionOptions, noEnforcementActionCodes]);
 
   const actsQuery = useLegislationSearchQuery({
     agencyCode: userAgency,
@@ -46,5 +63,5 @@ export const useInvestigationFilterOptions = (act: string | null) => {
     [act, regulationsQuery.data, regulationsQuery.isPlaceholderData],
   );
 
-  return { sourceOptions, decisionOptions, actOptions, actGroups, regulationOptions };
+  return { sourceOptions, decisionOptions, decisionReasonOptions, actOptions, actGroups, regulationOptions };
 };

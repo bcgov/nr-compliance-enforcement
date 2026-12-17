@@ -1651,6 +1651,7 @@ export type InvestigationFilters = {
   investigationSource?: InputMaybe<Scalars["String"]["input"]>;
   investigationStatus?: InputMaybe<Scalars["String"]["input"]>;
   leadAgency?: InputMaybe<Scalars["String"]["input"]>;
+  noEnforcementAction?: InputMaybe<Scalars["Boolean"]["input"]>;
   primaryInvestigator?: InputMaybe<Scalars["String"]["input"]>;
   region?: InputMaybe<Scalars["String"]["input"]>;
   regulation?: InputMaybe<Scalars["String"]["input"]>;

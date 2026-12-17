@@ -82,6 +82,7 @@ input InvestigationFilters {
   act: String
   regulation: String
   decision: String
+  noEnforcementAction: Boolean
   sortBy: String
   sortOrder: String
 }

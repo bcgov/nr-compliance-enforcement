@@ -902,11 +902,21 @@ export class InvestigationService {
       Object.assign(contraventionFilter, await this._buildLegislationWhereClause(filters));
     }
 
-    if (filters?.decision) {
+    const decisionFilter = filters?.decision
+      ? { enforcement_action_code: filters.decision }
+      : filters?.noEnforcementAction
+        ? {
+            enforcement_action_code_enforcement_action_enforcement_action_codeToenforcement_action_code: {
+              no_enforcement_action_ind: true,
+            },
+          }
+        : null;
+
+    if (decisionFilter) {
       contraventionFilter.contravention_party_xref = {
         some: {
           active_ind: true,
-          enforcement_action: { some: { active_ind: true, enforcement_action_code: filters.decision } },
+          enforcement_action: { some: { active_ind: true, ...decisionFilter } },
         },
       };
     }
