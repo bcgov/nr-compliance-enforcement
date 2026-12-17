@@ -9,7 +9,7 @@ import { CaseActivityService } from "src/shared/case_activity/case_activity.serv
 import { EventPublisherService } from "src/event_publisher/event_publisher.service";
 import { CaseFileService } from "src/shared/case_file/case_file.service";
 import { PaginationUtility } from "src/common/pagination.utility";
-import { SharedPrismaService } from "src/prisma/shared/prisma.shared.service";
+import { PrismaModuleShared } from "src/prisma/shared/prisma.shared.module";
 import { CosGeoOrgUnitModule } from "src/shared/cos_geo_org_unit/cos_geo_org_unit.module";
 import { AppUserActivityXrefModule } from "src/shared/app_user_activity_xref/app_user_activity_xref.module";
 import { LegislationModule } from "src/shared/legislation/legislation.module";
@@ -17,6 +17,7 @@ import { LegislationModule } from "src/shared/legislation/legislation.module";
 @Module({
   imports: [
     PrismaModuleInvestigation,
+    PrismaModuleShared,
     UserModule,
     PaginationModule,
     CosGeoOrgUnitModule,
@@ -27,7 +28,6 @@ import { LegislationModule } from "src/shared/legislation/legislation.module";
     ExhibitResolver,
     ExhibitService,
     InvestigationService,
-    SharedPrismaService,
     PaginationUtility,
     CaseFileService,
     EventPublisherService,
