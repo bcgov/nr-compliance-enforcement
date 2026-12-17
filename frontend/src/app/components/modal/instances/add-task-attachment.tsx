@@ -45,11 +45,11 @@ import { selectCodeTable } from "@/app/store/reducers/code-table";
 import { CODE_TABLE_TYPES } from "@/app/constants/code-table-types";
 import { ModalFooter } from "@/app/components/modal/modal-footer";
 
-const UPDATE_INVESTIGATION_TIMESTAMP = gql`
-  mutation UpdateInvestigationTimestamp($investigationGuid: String!) {
-    updateInvestigationTimestamp(investigationGuid: $investigationGuid) {
-      investigationGuid
-      updatedTimestamp
+const UPDATE_TASK_TIMESTAMP = gql`
+  mutation UpdateTaskTimestamp($taskId: String!) {
+    updateTaskTimestamp(taskId: $taskId) {
+      taskIdentifier
+      updatedDate
     }
   }
 `;
@@ -122,9 +122,9 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
     { label: "Officers", options: assignableOfficersExtendedSorted },
   ];
 
-  const updateInvestigationTimestampMutation = useGraphQLMutation(UPDATE_INVESTIGATION_TIMESTAMP, {
+  const updateTaskTimestampMutation = useGraphQLMutation(UPDATE_TASK_TIMESTAMP, {
     onError: () => {
-      ToggleError("Failed to update investigation timestamp");
+      ToggleError("Failed to update task timestamp");
     },
   });
 
@@ -270,7 +270,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
     } else {
       await handleAdd(value, taskIdentifier);
     }
-    await updateInvestigationTimestampMutation.mutateAsync({ investigationGuid: investigationIdentifier });
+    await updateTaskTimestampMutation.mutateAsync({ taskId: taskIdentifier });
   };
 
   // Function to add attachments to a task.

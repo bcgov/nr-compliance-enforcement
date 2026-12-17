@@ -31,5 +31,6 @@ import { LegislationModule } from "src/shared/legislation/legislation.module";
     EventPublisherService,
     CaseActivityService,
   ],
+  exports: [TaskService],
 })
 export class TaskModule {}

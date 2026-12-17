@@ -8,6 +8,7 @@ import { UserService } from "../../common/user.service";
 import { PaginationUtility } from "../../common/pagination.utility";
 import { withRlsTransaction } from "../../pg-session-extension/with-rls-transaction";
 import { InvestigationService } from "../investigation/investigation.service";
+import { TaskService } from "src/investigation/task/task.service";
 
 @Injectable()
 export class ExhibitService {
@@ -16,7 +17,7 @@ export class ExhibitService {
     private readonly user: UserService,
     @InjectMapper() private readonly mapper: Mapper,
     private readonly paginationUtility: PaginationUtility,
-    private readonly investigationService: InvestigationService,
+    private readonly taskService: TaskService,
   ) {}
 
   private readonly logger = new Logger(ExhibitService.name);
@@ -280,7 +281,7 @@ export class ExhibitService {
           },
         });
       });
-      await this.investigationService.updateInvestigationTimestamp(exhibitInput.investigationGuid);
+      await this.taskService.updateTaskTimestamp(exhibit.task_guid);
 
       return await this.findOne(exhibit.exhibit_guid);
     } catch (error) {
@@ -312,7 +313,7 @@ export class ExhibitService {
         });
       });
 
-      await this.investigationService.updateInvestigationTimestamp(exhibit.investigation_guid);
+      await this.taskService.updateTaskTimestamp(exhibit.task_guid);
     } catch (error) {
       this.logger.error("Error removing exhibit:", error);
       throw error;
@@ -346,7 +347,7 @@ export class ExhibitService {
         });
       });
 
-      await this.investigationService.updateInvestigationTimestamp(exhibit.investigation_guid);
+      await this.taskService.updateTaskTimestamp(exhibit.task_guid);
 
       return await this.findOne(exhibit.exhibit_guid);
     } catch (error) {

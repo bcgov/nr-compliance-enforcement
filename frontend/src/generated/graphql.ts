@@ -1933,6 +1933,7 @@ export type Mutation = {
   updatePrevention: ComplaintOutcome;
   updateReview: ComplaintOutcome;
   updateTask: Task;
+  updateTaskTimestamp: Task;
   updateWildlife: ComplaintOutcome;
 };
 
@@ -2404,6 +2405,11 @@ export type MutationupdateReviewArgs = {
 
 export type MutationupdateTaskArgs = {
   input: CreateUpdateTaskInput;
+};
+
+
+export type MutationupdateTaskTimestampArgs = {
+  taskId: Scalars['String']['input'];
 };
 
 
