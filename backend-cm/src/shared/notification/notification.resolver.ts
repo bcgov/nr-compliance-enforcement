@@ -98,4 +98,22 @@ export class NotificationResolver {
       });
     }
   }
+
+  // This currently has no roles check since it is called by the event
+  // worker using an api key (rather than a user token) which means
+  // it has no roles to check against.
+  @Mutation("deleteNotifications")
+  @UseGuards(JwtOrApiKeyGuard)
+  async delete() {
+    try {
+      return await this.notificationService.delete();
+    } catch (error) {
+      this.logger.error(error);
+      throw new GraphQLError("Error deleting notifications", {
+        extensions: {
+          code: "INTERNAL_SERVER_ERROR",
+        },
+      });
+    }
+  }
 }

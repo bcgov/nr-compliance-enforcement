@@ -1887,6 +1887,7 @@ export type Mutation = {
   deleteLegislationSource: Scalars['Boolean']['output'];
   deleteLegislationVersion: Scalars['Boolean']['output'];
   deleteNote: ComplaintOutcome;
+  deleteNotifications: Scalars['Int']['output'];
   deletePark: Park;
   deleteParkArea: ParkArea;
   deletePerson: Person;

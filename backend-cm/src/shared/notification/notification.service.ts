@@ -144,14 +144,6 @@ export class NotificationService {
           return 0;
         }
 
-        // Notifications are deleted after 30 days unless saved
-        await tx.notification.deleteMany({
-          where: {
-            create_utc_timestamp: { lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
-            OR: [{ saved_ind: false }, { hidden_ind: true }], // Not sure if we want to actually allow this but a saved notification could be hidden and then never deleted. This deletes it after 30 days.
-          },
-        });
-
         const events = await tx.event.findMany({
           where: { notified_utc_timestamp: null },
           orderBy: { create_utc_timestamp: "asc" },
@@ -246,6 +238,23 @@ export class NotificationService {
       });
     } catch (error) {
       this.logger.error(`Error generating notifications: ${error.message}`, error.stack);
+      throw error;
+    }
+  }
+
+  async delete(): Promise<number> {
+    try {
+      // Notifications are deleted after 30 days unless saved
+      const { count } = await this.prisma.notification.deleteMany({
+        where: {
+          create_utc_timestamp: { lt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000) },
+          OR: [{ saved_ind: false }, { hidden_ind: true }], // Not sure if we want to actually allow this but a saved notification could be hidden and then never deleted. This deletes it after 30 days.
+        },
+      });
+
+      return count;
+    } catch (error) {
+      this.logger.error(`Error deleting notifications: ${error.message}`, error.stack);
       throw error;
     }
   }

@@ -21,7 +21,6 @@ const makeService = () => {
     app_user: { findMany: jest.fn().mockResolvedValue([]) },
     notification: {
       createMany: jest.fn((args: any) => Promise.resolve({ count: args.data.length })),
-      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
   };
   const prisma: any = {
@@ -30,6 +29,7 @@ const makeService = () => {
       count: jest.fn().mockResolvedValue(0),
       updateMany: jest.fn().mockResolvedValue({ count: 0 }),
       update: jest.fn().mockResolvedValue({}),
+      deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
     },
   };
   const mapper: any = { map: jest.fn((source: unknown) => source) };
@@ -151,29 +151,32 @@ describe("NotificationService.generate", () => {
     await expect(service.generate()).resolves.toBe(0);
     expect(tx.event.findMany).not.toHaveBeenCalled();
     expect(tx.notification.createMany).not.toHaveBeenCalled();
-    expect(tx.notification.deleteMany).not.toHaveBeenCalled();
   });
 
+  it("returns 0 and deletes nothing when there are no events to process", async () => {
+    const { service, tx, prisma } = makeService();
+
+    await expect(service.generate()).resolves.toBe(0);
+    expect(tx.notification.createMany).not.toHaveBeenCalled();
+    expect(prisma.notification.deleteMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("NotificationService.delete", () => {
   it("deletes notifications older than 30 days that are not saved or are hidden", async () => {
-    const { service, tx } = makeService();
+    const { service, prisma } = makeService();
+    prisma.notification.deleteMany.mockResolvedValue({ count: 2 });
 
     const before = Date.now();
-    await service.generate();
+    const count = await service.delete();
     const after = Date.now();
 
-    const { where } = tx.notification.deleteMany.mock.calls[0][0];
+    expect(count).toBe(2);
+    const { where } = prisma.notification.deleteMany.mock.calls[0][0];
     expect(where.OR).toEqual([{ saved_ind: false }, { hidden_ind: true }]);
     expect(where.create_utc_timestamp.lt).toBeInstanceOf(Date);
     expect(where.create_utc_timestamp.lt.getTime()).toBeGreaterThanOrEqual(before - THIRTY_DAYS);
     expect(where.create_utc_timestamp.lt.getTime()).toBeLessThanOrEqual(after - THIRTY_DAYS);
-  });
-
-  it("still deletes old notifications when there are no events to process", async () => {
-    const { service, tx } = makeService();
-
-    await expect(service.generate()).resolves.toBe(0);
-    expect(tx.notification.deleteMany).toHaveBeenCalledTimes(1);
-    expect(tx.notification.createMany).not.toHaveBeenCalled();
   });
 });
 

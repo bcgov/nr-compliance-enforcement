@@ -7,4 +7,5 @@ type Mutation {
   updateNotificationsViewed(notificationGuids: [String!]!): Int!
   updateNotification(input: UpdateNotificationInput!): Notification!
   generateNotifications: Int!
+  deleteNotifications: Int!
 }

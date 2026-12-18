@@ -9,9 +9,16 @@ const GENERATE_NOTIFICATIONS_MUTATION = `
   }
 `;
 
+const DELETE_NOTIFICATIONS_MUTATION = `
+  mutation DeleteNotifications {
+    deleteNotifications
+  }
+`;
+
 @Injectable()
 export class NotificationScheduler implements OnModuleInit {
   private cronJob: CronJob;
+  private deleteCronJob: CronJob;
   private readonly logger = new Logger(NotificationScheduler.name);
   private readonly graphqlClient: GraphQLClient;
 
@@ -38,6 +45,21 @@ export class NotificationScheduler implements OnModuleInit {
       }
     });
 
+    this.deleteCronJob = new CronJob(CronExpression.EVERY_DAY_AT_MIDNIGHT, async () => {
+      try {
+        const data: any = await this.graphqlClient.request({
+          document: DELETE_NOTIFICATIONS_MUTATION,
+          signal: AbortSignal.timeout(30_000),
+        });
+        if (data?.deleteNotifications > 0) {
+          this.logger.debug(`Deleted ${data.deleteNotifications} notifications`);
+        }
+      } catch (error) {
+        this.logger.error(`Error deleting notifications: ${error.message}`, error.stack);
+      }
+    });
+
     this.cronJob.start();
+    this.deleteCronJob.start();
   }
 }
