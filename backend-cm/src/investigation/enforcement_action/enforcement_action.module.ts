@@ -14,6 +14,7 @@ import { CaseActivityService } from "src/shared/case_activity/case_activity.serv
 import { CosGeoOrgUnitModule } from "src/shared/cos_geo_org_unit/cos_geo_org_unit.module";
 import { AppUserActivityXrefModule } from "src/shared/app_user_activity_xref/app_user_activity_xref.module";
 import { LegislationModule } from "src/shared/legislation/legislation.module";
+import { SubscriptionModule } from "src/shared/subscription/subscription.module";
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { LegislationModule } from "src/shared/legislation/legislation.module";
     CosGeoOrgUnitModule,
     AppUserActivityXrefModule,
     LegislationModule,
+    SubscriptionModule,
   ],
   providers: [
     EnforcementActionResolver,

@@ -37,6 +37,8 @@ import { DECISION_DETAIL_INCLUDE } from "../enforcement_action/enforcement_actio
 import { TaskStatus } from "src/enum/task-status.enum";
 import { InvestigationStatus } from "src/enum/investigation-status.enum";
 import { isUUID } from "class-validator";
+import { SubscriptionService } from "src/shared/subscription/subscription.service";
+import { STREAM_TOPICS } from "src/common/nats_constants";
 
 @Injectable()
 export class InvestigationService {
@@ -54,6 +56,7 @@ export class InvestigationService {
     private readonly cosGeoOrgUnitService: CosGeoOrgUnitService,
     private readonly appUserActivityXrefService: AppUserActivityXrefService,
     private readonly legislationService: LegislationService,
+    private readonly subscriptionService: SubscriptionService,
   ) {}
 
   async findOne(investigationGuid: string) {
@@ -664,6 +667,11 @@ export class InvestigationService {
       }
       // if this raises an exception the transaction will be rolled back
       await this.assignRoles(investigationGuid, input);
+      await this.subscriptionService.deactivateIfLostAccess(
+        "INVSTGTN",
+        investigationGuid,
+        updatedInvestigation.owned_by_agency_ref,
+      );
     });
     if (input.investigationStatus !== undefined) {
       this.eventPublisher.publishActivityStatusChangeEvents(
@@ -1206,7 +1214,24 @@ export class InvestigationService {
       await this.updateInvestigationTimestamp(investigationGuid, tx);
       await this.appUserActivityXrefService.addCollaborator("INVSTGTN", investigationGuid, appUserGuid);
     });
-    return await this.findOne(investigationGuid);
+    const investigation = await this.findOne(investigationGuid);
+    void this.eventPublisher.publishEvent(
+      {
+        eventVerbTypeCode: "ADDED",
+        sourceId: appUserGuid,
+        sourceEntityTypeCode: "USER",
+        actorId: this.user.getUserGuid(),
+        actorEntityTypeCode: "USER",
+        targetId: investigationGuid,
+        targetEntityTypeCode: "INVESTIGATION",
+        content: {
+          appUserActivityXrefCode: "COLLABORAT",
+          investigationName: investigation.name,
+        },
+      },
+      STREAM_TOPICS.INVESTIGATION_COLLABORATOR_ADDED,
+    );
+    return investigation;
   }
 
   async removeCollaborator(investigationGuid: string, appUserActivityXrefGuid: string): Promise<Investigation> {
@@ -1214,6 +1239,8 @@ export class InvestigationService {
       await this.updateInvestigationTimestamp(investigationGuid, tx);
       await this.appUserActivityXrefService.removeCollaborator("INVSTGTN", investigationGuid, appUserActivityXrefGuid);
     });
-    return await this.findOne(investigationGuid);
+    const investigation = await this.findOne(investigationGuid);
+    await this.subscriptionService.deactivateIfLostAccess("INVSTGTN", investigationGuid, investigation.leadAgency);
+    return investigation;
   }
 }

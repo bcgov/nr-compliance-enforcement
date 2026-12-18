@@ -9,6 +9,7 @@ export const STREAM_TOPICS = {
   COMPLAINT_CLOSED: `${EVENT_STREAM_NAME}.complaint.closed`,
   INVESTIGATION_CLOSED: `${EVENT_STREAM_NAME}.investigation.closed`,
   INVESTIGATION_ADDED_TO_CASE: `${EVENT_STREAM_NAME}.investigation.added_to_case`,
+  INVESTIGATION_COLLABORATOR_ADDED: `${EVENT_STREAM_NAME}.investigation.collaborator_added`,
   INSPECTION_CLOSED: `${EVENT_STREAM_NAME}.inspection.closed`,
   INSPECTION_ADDED_TO_CASE: `${EVENT_STREAM_NAME}.inspection.added_to_case`,
   PARTY_CREATED: `${EVENT_STREAM_NAME}.party.created`,
