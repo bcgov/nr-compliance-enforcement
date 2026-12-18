@@ -217,6 +217,16 @@ export const ValidationDatePicker: FC<ValidationDatePickerProps> = ({
     }
   };
 
+  // Moves on to the minutes after an hour is picked from the dropdown, mirroring typed entry.
+  // The hour picker has shouldCloseOnSelect off so react-datepicker doesn't pull focus back to the hour input.
+  const handleHourPickedFromList = () => {
+    if (selectedDate) {
+      focusTimeSegment("minute")?.select();
+    } else {
+      hourPickerRef.current?.setOpen(false);
+    }
+  };
+
   // Moves focus to the start of the minute input when pressing ArrowRight at the end of the hour input.
   const handleHourKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const input = event.target;
@@ -300,8 +310,13 @@ export const ValidationDatePicker: FC<ValidationDatePickerProps> = ({
                 ref={hourPickerRef}
                 onKeyDown={handleHourKeyDown}
                 selected={hourSelected}
-                onChange={(date) => {
+                shouldCloseOnSelect={false}
+                onChange={(date, event) => {
                   updateTimeSegment("hour", date ? getSegmentFromPickerDate(date, "hour") : "");
+                  // A pick from the dropdown arrives without an event (typed entry passes one)
+                  if (date && !event) {
+                    handleHourPickedFromList();
+                  }
                 }}
                 onChangeRaw={(event) => {
                   handleTimeRawInput(event, "hour", (value) => updateTimeSegment("hour", value));
