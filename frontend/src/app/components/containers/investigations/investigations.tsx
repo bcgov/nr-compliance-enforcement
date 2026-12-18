@@ -66,6 +66,7 @@ const Investigations: FC = () => {
       searchValues.act,
       searchValues.regulation,
       searchValues.decision,
+      searchValues.decisionReason,
       searchValues.sortBy,
       searchValues.sortOrder,
       searchValues.page,
@@ -95,7 +96,8 @@ const Investigations: FC = () => {
       searchValues.investigationSource === null &&
       searchValues.act === null &&
       searchValues.regulation === null &&
-      searchValues.decision === null;
+      searchValues.decision === null &&
+      searchValues.decisionReason === null;
 
     // Arrived with filters (shared link), so treat the session as already defaulted
     if (!isFreshSearch) {

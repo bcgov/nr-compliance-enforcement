@@ -8,6 +8,7 @@ export class EnforcementActionCode {
   displayOrder: number;
   activeIndicator: boolean;
   agencyCode: string;
+  noEnforcementActionIndicator: boolean;
 }
 
 export const mapPrismaEnforcementActionCodeToEnforcementActionCode = (mapper: Mapper) => {
@@ -53,6 +54,15 @@ export const mapPrismaEnforcementActionCodeToEnforcementActionCode = (mapper: Ma
     forMember(
       (dest) => dest.agencyCode,
       mapFrom((src) => src.agency_code_ref),
+    ),
+    forMember(
+      (dest) => dest.noEnforcementActionIndicator,
+      mapFrom(
+        (src) =>
+          src
+            .enforcement_action_code_enforcement_action_code_agency_xref_enforcement_action_codeToenforcement_action_code
+            ?.no_enforcement_action_ind ?? false,
+      ),
     ),
   );
 };

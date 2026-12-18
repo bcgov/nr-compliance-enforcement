@@ -30,6 +30,9 @@ export class enforcement_action_code {
   @ApiPropertyOptional({ type: Date })
   update_utc_timestamp?: Date;
 
+  @ApiProperty({ type: Boolean })
+  no_enforcement_action_ind: boolean;
+
   @ApiProperty({ isArray: true, type: () => enforcement_action })
   enforcement_action_enforcement_action_enforcement_action_codeToenforcement_action_code: enforcement_action[];
 
