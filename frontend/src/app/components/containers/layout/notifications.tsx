@@ -106,7 +106,6 @@ export const Notifications: FC = () => {
   const unreadCount = data?.unreadNotificationCount || 0;
   const tabs = [
     { code: "INVESTIGATION", name: "Investigations", unreadCount: data?.investigationUnreadCount || 0 },
-    { code: "COMPLAINT", name: "Complaints", unreadCount: data?.complaintUnreadCount || 0 },
     { code: "SAVED", name: `Saved (${data?.savedNotifications?.pageInfo.totalCount || 0})`, unreadCount: 0 },
   ];
 
@@ -231,16 +230,18 @@ export const Notifications: FC = () => {
           >
             <span>{isSaved ? "Unsave" : "Save"}</span>
           </Dropdown.Item>
-          <Dropdown.Item
-            as="button"
-            id={`notification-hide-button-${notificationGuid}`}
-            onClick={() => updateNotificationMutation.mutate({ input: { notificationGuid, hiddenIndicator: true } })}
-          >
-            <span>Hide</span>
-          </Dropdown.Item>
+          {!isSaved && (
+            <Dropdown.Item
+              as="button"
+              id={`notification-hide-button-${notificationGuid}`}
+              onClick={() => updateNotificationMutation.mutate({ input: { notificationGuid, hiddenIndicator: true } })}
+            >
+              <span>Hide</span>
+            </Dropdown.Item>
+          )}
         </Dropdown.Menu>
       </Dropdown>
-      {isSaved && <i className="bi bi-pin-angle-fill comp-notification-saved"></i>}
+      {isSaved && <i className="bi bi-star-fill comp-notification-saved"></i>}
     </div>
   );
 
