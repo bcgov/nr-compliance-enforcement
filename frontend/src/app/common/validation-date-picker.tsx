@@ -204,7 +204,8 @@ export const ValidationDatePicker: FC<ValidationDatePickerProps> = ({
       segment === "minute" ? [hourPickerRef, minutePickerRef] : [minutePickerRef, hourPickerRef];
     leavingRef.current?.setOpen(false);
     enteringRef.current?.setFocus();
-    const input = timeContainerRef.current?.querySelector(`#${CSS.escape(`${id}-${segment}`)}`);
+    const inputId = CSS.escape(`${id}-${segment}`);
+    const input = timeContainerRef.current?.querySelector(`#${inputId}`);
     return input instanceof HTMLInputElement ? input : null;
   };
 
