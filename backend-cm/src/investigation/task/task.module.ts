@@ -33,5 +33,6 @@ import { SubscriptionModule } from "src/shared/subscription/subscription.module"
     EventPublisherService,
     CaseActivityService,
   ],
+  exports: [TaskService],
 })
 export class TaskModule {}

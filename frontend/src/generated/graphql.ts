@@ -1940,6 +1940,7 @@ export type Mutation = {
   updateReview: ComplaintOutcome;
   updateSubscription: Scalars["Boolean"]["output"];
   updateTask: Task;
+  updateTaskTimestamp: Task;
   updateWildlife: ComplaintOutcome;
 };
 
@@ -2339,6 +2340,12 @@ export type MutationupdateSubscriptionArgs = {
 export type MutationupdateTaskArgs = {
   input: CreateUpdateTaskInput;
 };
+
+
+export type MutationupdateTaskTimestampArgs = {
+  taskId: Scalars['String']['input'];
+};
+
 
 export type MutationupdateWildlifeArgs = {
   input: UpdateWildlifeInput;
