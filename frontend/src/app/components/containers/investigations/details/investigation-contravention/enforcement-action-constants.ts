@@ -1,4 +1,12 @@
-export const NON_EA_DECISION_CODES = new Set(["UNFD", "UNSL"]); // Unfounded, Unsolved
+export const NO_ENFORCEMENT_ACTION = "NO_ENFORCEMENT_ACTION";
+export const NO_ENFORCEMENT_ACTION_LABEL = "No enforcement action";
+
+export const getDecisionLabel = (
+  code: { shortDescription?: string | null; noEnforcementActionIndicator?: boolean | null } | null | undefined,
+): string => {
+  const label = code?.shortDescription ?? "";
+  return label && code?.noEnforcementActionIndicator ? `${NO_ENFORCEMENT_ACTION_LABEL} - ${label}` : label;
+};
 
 export const CODE_WARNING = "WARN";
 export const CODE_VIOLATION_TICKET = "FDVT";

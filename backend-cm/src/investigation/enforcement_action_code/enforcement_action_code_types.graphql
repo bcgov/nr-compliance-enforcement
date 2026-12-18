@@ -5,4 +5,5 @@ type EnforcementActionCode {
   displayOrder: Int
   activeIndicator: Boolean
   agencyCode: String
+  noEnforcementActionIndicator: Boolean
 }

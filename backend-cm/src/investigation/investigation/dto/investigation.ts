@@ -118,6 +118,10 @@ export class InvestigationFilters {
   @IsOptional()
   decision?: string;
 
+  @Field(() => Boolean, { nullable: true })
+  @IsOptional()
+  noEnforcementAction?: boolean;
+
   @Field(() => String, { nullable: true })
   @IsOptional()
   sortBy?: string;
