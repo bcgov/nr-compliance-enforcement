@@ -44,6 +44,54 @@ const ZOOM_LEVELS = {
 
 const DEFAULT_MAP_CENTER = { lat: 49.57, lng: -120.333 };
 
+type MapMode = "complaint" | "equipment" | "investigation" | "inspection";
+type LatLng = { lat: number; lng: number };
+
+// The already placed pin ([lat, lng], strings at runtime), or null if it is missing, unparseable or 0,0
+const getPinCenter = (equipmentCoords: [number, number] | null | undefined): LatLng | null => {
+  if (!equipmentCoords) {
+    return null;
+  }
+  const lat = Number(equipmentCoords[0]);
+  const lng = Number(equipmentCoords[1]);
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat !== 0 && lng !== 0 ? { lat, lng } : null;
+};
+
+const getMapCenter = (
+  mode: MapMode,
+  complaintCoords: [number, number] | null,
+  pinCenter: LatLng | null,
+  geocodedComplaintCoordinates: ReturnType<typeof selectGeocodedComplaintCoordinates>,
+  fallbackCenter: LatLng,
+): LatLng => {
+  // An already placed pin takes priority so it is always visible when the modal opens
+  // eg equipment
+  if (pinCenter) {
+    return pinCenter;
+  }
+
+  const isCaseMode = mode === "investigation" || mode === "inspection";
+  // complaint but no coord
+  if (!isCaseMode && mode !== "equipment") {
+    return fallbackCenter;
+  }
+
+  if (complaintCoords) {
+    return { lat: complaintCoords[1], lng: complaintCoords[0] };
+  }
+
+  // geocoded complaint address
+  if (!isCaseMode && geocodedComplaintCoordinates?.features?.length) {
+    const coordinates = geocodedComplaintCoordinates.features[0]?.geometry?.coordinates;
+    return {
+      lat: coordinates?.[Coordinates.Latitude] ?? 0,
+      lng: coordinates?.[Coordinates.Longitude] ?? 0,
+    };
+  }
+
+  return fallbackCenter;
+};
+
 type MapClickHandlerProps = {
   mode: "complaint" | "equipment" | "investigation" | "inspection";
   complaintCoords: [number, number] | null;
@@ -145,27 +193,19 @@ export const MapModal: FC<MapModalProps> = ({
   const [tempCoordinates, setTempCoordinates] = useState<[number, number] | null>(null);
   const { center: communityCenter, isLoaded: isCommunityLoaded } = useGeocodedCenter(communityName);
 
+  const pinCenter = getPinCenter(equipmentCoords);
+
   let zoomLevel = ZOOM_LEVELS.Province;
-  if (mode === "equipment") {
-    if (complaintCoords) {
-      zoomLevel = ZOOM_LEVELS.Street;
-    } else if (geocodedComplaintCoordinates?.features?.length) {
-      zoomLevel = ZOOM_LEVELS.Neighborhood;
-    } else if (communityCenter) {
-      zoomLevel = ZOOM_LEVELS.City;
-    }
-  } else if (mode === "complaint") {
-    if (equipmentCoords) {
-      zoomLevel = ZOOM_LEVELS.Neighborhood;
-    } else if (communityCenter) {
-      zoomLevel = ZOOM_LEVELS.City;
-    }
-  } else if (mode === "investigation" || mode === "inspection") {
-    if (complaintCoords) {
-      zoomLevel = ZOOM_LEVELS.Neighborhood;
-    } else if (communityCenter) {
-      zoomLevel = ZOOM_LEVELS.City;
-    }
+  if (pinCenter) {
+    zoomLevel = ZOOM_LEVELS.Neighborhood;
+  } else if (mode === "equipment" && complaintCoords) {
+    zoomLevel = ZOOM_LEVELS.Street;
+  } else if (mode === "equipment" && geocodedComplaintCoordinates?.features?.length) {
+    zoomLevel = ZOOM_LEVELS.Neighborhood;
+  } else if ((mode === "investigation" || mode === "inspection") && complaintCoords) {
+    zoomLevel = ZOOM_LEVELS.Neighborhood;
+  } else if (communityCenter) {
+    zoomLevel = ZOOM_LEVELS.City;
   }
 
   const parkLayerParams = useMemo(() => {
@@ -187,37 +227,16 @@ export const MapModal: FC<MapModalProps> = ({
       return;
     }
 
-    const fallbackCenter = communityCenter ?? DEFAULT_MAP_CENTER;
-
-    if (mode === "investigation" || mode === "inspection") {
-      if (complaintCoords) {
-        setMapCenterPosition({ lat: complaintCoords[1], lng: complaintCoords[0] });
-      } else {
-        setMapCenterPosition(fallbackCenter);
-      }
-      return;
-    }
-
-    if (mode === "equipment" || (mode === "complaint" && equipmentCoords)) {
-      if (complaintCoords) {
-        setMapCenterPosition({ lat: complaintCoords[1], lng: complaintCoords[0] });
-      } else if (geocodedComplaintCoordinates?.features?.length) {
-        const lat =
-          geocodedComplaintCoordinates?.features[0]?.geometry?.coordinates[Coordinates.Latitude] !== undefined
-            ? geocodedComplaintCoordinates?.features[0]?.geometry?.coordinates[Coordinates.Latitude]
-            : 0;
-        const lng =
-          geocodedComplaintCoordinates?.features[0]?.geometry?.coordinates[Coordinates.Longitude] !== undefined
-            ? geocodedComplaintCoordinates?.features[0]?.geometry?.coordinates[Coordinates.Longitude]
-            : 0;
-        setMapCenterPosition({ lat: lat, lng: lng });
-      } else {
-        setMapCenterPosition(fallbackCenter);
-      }
-    } else {
-      setMapCenterPosition(fallbackCenter);
-    }
-  }, [complaintCoords, communityCenter, isCommunityLoaded]);
+    setMapCenterPosition(
+      getMapCenter(
+        mode,
+        complaintCoords,
+        pinCenter,
+        geocodedComplaintCoordinates,
+        communityCenter ?? DEFAULT_MAP_CENTER,
+      ),
+    );
+  }, [complaintCoords, equipmentCoords, communityCenter, isCommunityLoaded]);
 
   // Save coordinates and close modal
   const handleSaveCoordinates = () => {
