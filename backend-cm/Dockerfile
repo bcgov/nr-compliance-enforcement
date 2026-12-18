@@ -1,7 +1,7 @@
 # Build static files
 # Node Bookwork has npm
 # node:22-bookworm-slim as of 2026-10-19
-FROM node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS buildwithdevdeps
+FROM ghcr.io/bcgov/nr-containers/node:22-bookworm-slim@sha256:aba844c8c79641162e943c7695eb8975c8cfc28e7b0caa8d6c931b73d314277c AS buildwithdevdeps
 
 # Prisma requires OpenSSL, which is not included in the slim image
 # Pinned via the Debian snapshot archive so the version can't disappear from the mirror.
@@ -23,7 +23,7 @@ RUN npm run prisma-generate-shared
 RUN npm run prisma-generate-investigation
 RUN npm run prisma-generate-inspection
 # node:22-bookworm-slim as of 2026-10-19
-FROM node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS build
+FROM ghcr.io/bcgov/nr-containers/node:22-bookworm-slim@sha256:aba844c8c79641162e943c7695eb8975c8cfc28e7b0caa8d6c931b73d314277c AS build
 
 # Install packages, build and keep only prod packages
 WORKDIR /app
@@ -42,7 +42,7 @@ RUN npm run build
 
 # Deploy container
 # node:22-bookworm-slim as of 2026-10-19
-FROM node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392
+FROM ghcr.io/bcgov/nr-containers/node:22-bookworm-slim@sha256:aba844c8c79641162e943c7695eb8975c8cfc28e7b0caa8d6c931b73d314277c
 ENV NODE_ENV=production
 
 # Prisma requires OpenSSL, which is not included in the slim image

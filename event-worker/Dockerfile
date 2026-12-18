@@ -1,6 +1,6 @@
 # Build
 # node:22-bookworm-slim as of 2026-10-19
-FROM node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392 AS build
+FROM ghcr.io/bcgov/nr-containers/node:22-bookworm-slim@sha256:aba844c8c79641162e943c7695eb8975c8cfc28e7b0caa8d6c931b73d314277c AS build
 # Install packages, build and keep only prod packages
 USER root
 WORKDIR /app
@@ -12,7 +12,7 @@ RUN npm ci --omit=dev --ignore-scripts && \
 
 # Deployment container
 # node:22-bookworm-slim as of 2026-10-19
-FROM node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392
+FROM ghcr.io/bcgov/nr-containers/node:22-bookworm-slim@sha256:aba844c8c79641162e943c7695eb8975c8cfc28e7b0caa8d6c931b73d314277c
 # Set node to production
 ENV NODE_ENV=production
 RUN apt-get --no-install-recommends update && apt-get --no-install-recommends install -y \

@@ -1,6 +1,6 @@
 # Base of playwright containing costly browser installs, overlaid with e2e test code
 # node:22-bookworm-slim as of 2026-10-19
-FROM node@sha256:c3de60bf2f9dd0ac6370e6117950ff62d6e339527e7472301c9c78a017978392
+FROM ghcr.io/bcgov/nr-containers/node:22-bookworm-slim@sha256:aba844c8c79641162e943c7695eb8975c8cfc28e7b0caa8d6c931b73d314277c
 
 # Must match @playwright/test in frontend/package.json
 ENV PLAYWRIGHT_VERSION=1.62.1
