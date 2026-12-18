@@ -1,5 +1,5 @@
 # alpine:3.20 as of 2026-09-15
-FROM alpine@sha256:d9e853e87e55526f6b2917df91a2115c36dd7c696a35be12163d44e6e2a4b6bc
+FROM ghcr.io/bcgov/nr-containers/alpine/base:3.20@sha256:8d0dc3fb198c570c6a6846d299db4cb230ec36f43be8c48402e57f875f49d1b8
 
 RUN apk add --no-cache rclone curl
 
