@@ -135,6 +135,8 @@ export const ValidationDatePicker: FC<ValidationDatePickerProps> = ({
 
   const hourPickerRef = useRef<DatePicker>(null);
   const minutePickerRef = useRef<DatePicker>(null);
+  // Scopes input lookups to this instance, since ids are not guaranteed unique on the page
+  const timeContainerRef = useRef<HTMLDivElement>(null);
 
   // Keep the draft in sync with time changes made outside this component (e.g. loading or resetting the form).
   // A null time with only one segment filled is the partial state emitted by this component, so it is kept.
@@ -148,8 +150,10 @@ export const ValidationDatePicker: FC<ValidationDatePickerProps> = ({
 
   // Non-nullable time pickers show 00:00 when no time is set (existing behaviour)
   const emptySegmentDate = nullableTime || !selectedDate ? undefined : new Date(0, 0, 0, 0, 0);
-  const hourSelected = timeDraft.hour ? new Date(0, 0, 0, Number(timeDraft.hour), 0) : emptySegmentDate;
-  const minuteSelected = timeDraft.minute ? new Date(0, 0, 0, 0, Number(timeDraft.minute)) : emptySegmentDate;
+  // Time inputs stay blank when there is no date (existing behaviour)
+  const hourSelected = selectedDate && timeDraft.hour ? new Date(0, 0, 0, Number(timeDraft.hour), 0) : emptySegmentDate;
+  const minuteSelected =
+    selectedDate && timeDraft.minute ? new Date(0, 0, 0, 0, Number(timeDraft.minute)) : emptySegmentDate;
 
   const handleDatePickerBlur = (event: React.FocusEvent<HTMLInputElement>) => {
     const rawValue = event.target.value;
@@ -200,7 +204,7 @@ export const ValidationDatePicker: FC<ValidationDatePickerProps> = ({
       segment === "minute" ? [hourPickerRef, minutePickerRef] : [minutePickerRef, hourPickerRef];
     leavingRef.current?.setOpen(false);
     enteringRef.current?.setFocus();
-    const input = document.getElementById(`${id}-${segment}`);
+    const input = timeContainerRef.current?.querySelector(`#${CSS.escape(`${id}-${segment}`)}`);
     return input instanceof HTMLInputElement ? input : null;
   };
 
@@ -287,6 +291,7 @@ export const ValidationDatePicker: FC<ValidationDatePickerProps> = ({
           {showTimePicker && (
             <div
               className={`d-flex comp-date-time-picker comp-date-time-picker-split align-items-center ${calculatedBorderClass}`}
+              ref={timeContainerRef}
               onBlur={handleTimeBlur}
             >
               <i className="bi bi-clock" />
