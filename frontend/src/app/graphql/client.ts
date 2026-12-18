@@ -1,7 +1,7 @@
 import { GraphQLClient, ClientError } from "graphql-request";
 import { AUTH_TOKEN, refreshToken, doLogin } from "@service/user-service";
 import config from "@/config";
-import { STATUS_CODES } from "../common/api";
+import { STATUS_CODES, redirectTo } from "../common/api";
 import { ToggleError } from "../common/toast";
 
 const getClient = () => {
@@ -44,13 +44,13 @@ export const graphqlRequest = async (QUERY: any, input = {}, _retry = false): Pr
 
     // 401 on the retry means the login token was valid but the user truely isn't authorized. Redirect to not-authorized page.
     if (status === STATUS_CODES.Unauthorized) {
-      globalThis.location.href = "/not-authorized";
+      redirectTo("/not-authorized");
       throw error;
     }
 
     // Record is hidden by RLS or doesn't exist - both come through as NOT_FOUND.
     if (status === STATUS_CODES.NotFound || hasGraphqlErrorCode(error, "NOT_FOUND")) {
-      globalThis.location.href = "/not-found";
+      redirectTo("/not-found");
       throw error;
     }
 

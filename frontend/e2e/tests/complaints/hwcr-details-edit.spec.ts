@@ -159,8 +159,14 @@ test.describe("Complaint Edit Page spec - Edit View", () => {
     await dropdownTrigger.click(); // open dropdown once
 
     for (const attractant of editCallDetails.attractants) {
-      await page.getByText(attractant, { exact: true }).click();
-      await dropdownTrigger.click(); // reopen dropdown if needed
+      const $attractantOption = page.getByText(attractant, { exact: true });
+
+      // The menu is meant to stay open after a selection (closeMenuOnSelect={false}), but whether it does varies
+      // by browser, and clicking the select while the menu is open closes it, so only open it when it's closed
+      if (!(await $attractantOption.isVisible())) {
+        await dropdownTrigger.click();
+      }
+      await $attractantOption.click();
     }
     await page.locator("#complaint-description-textarea-id").click();
     await page.locator("#complaint-description-textarea-id").click();
@@ -269,8 +275,14 @@ test.describe("Complaint Edit Page spec - Edit View", () => {
     await dropdownTrigger.click(); // open dropdown once
 
     for (const attractant of originalCallDetails.attractants) {
-      await page.getByText(attractant, { exact: true }).click();
-      await dropdownTrigger.click(); // reopen dropdown if needed
+      const $attractantOption = page.getByText(attractant, { exact: true });
+
+      // The menu is meant to stay open after a selection (closeMenuOnSelect={false}), but whether it does varies
+      // by browser, and clicking the select while the menu is open closes it, so only open it when it's closed
+      if (!(await $attractantOption.isVisible())) {
+        await dropdownTrigger.click();
+      }
+      await $attractantOption.click();
     }
     await selectItemById("community-select-id", originalCallDetails.community, page);
     await selectItemById("complaint-received-method-select-id", originalCallDetails.methodComplaintReceived, page);

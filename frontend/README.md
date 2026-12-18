@@ -184,6 +184,11 @@ Two scripts have been added to the `package.json` for running Playwright tests:
 - `npm run test:e2e-ui` will open the Playwright UI where you can visually run
   and debug the tests
 
+Each run uses a single device profile, picked at random from `safari`, `ipad`,
+`chrome`, `edge` and `firefox`. To run a specific one, set `E2E_DEVICE` (e.g.
+`E2E_DEVICE=chrome` in `frontend/.env`). Chrome and Edge use the browsers
+installed on your machine; Firefox needs `npx playwright install firefox`.
+
 A note when using the UI: by default it filters the tests that it shows to just
 the setup tests. In the UI itself, open the filters tab and select the
 appropriate browsers and the other tests will appear.

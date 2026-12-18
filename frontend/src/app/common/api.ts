@@ -27,6 +27,15 @@ export const STATUS_CODES = {
 
 let blockingRequestCounter = 0;
 
+let redirecting = false;
+
+// Redirect once; setting location.href again restarts a page load that is still in progress
+export const redirectTo = (path: string) => {
+  if (redirecting) return;
+  redirecting = true;
+  globalThis.location.href = path;
+};
+
 // Request interceptor to enable the loading indicator
 axios.interceptors.request.use((config) => {
   if ((config as NatComRequestConfig).toggleLoading !== false) {
@@ -82,13 +91,13 @@ axios.interceptors.response.use(
     // access to this resource. Send them to the unauthorized page instead of
     // letting callers render a partial/empty state.
     if (response?.status === STATUS_CODES.Unauthorized && originalRequest?._retry) {
-      globalThis.location.href = "/not-authorized";
+      redirectTo("/not-authorized");
       throw error;
     }
 
     // Handle 404s
     if (response?.status === STATUS_CODES.NotFound) {
-      globalThis.location.href = "/not-found";
+      redirectTo("/not-found");
       throw error;
     }
 

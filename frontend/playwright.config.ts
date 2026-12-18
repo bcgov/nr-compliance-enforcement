@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { defineConfig, devices, Project } from "@playwright/test";
+import { defineConfig, devices, PlaywrightTestOptions, PlaywrightWorkerOptions, Project } from "@playwright/test";
 import dotenv from "dotenv";
 import { randomInt } from "node:crypto";
 
@@ -7,7 +7,7 @@ dotenv.config();
 const baseURL = process.env.E2E_BASE_URL || "http://localhost:3000";
 
 /* Device projects the tests can run against. Each run uses one of them (see below). */
-const deviceProjects: Record<string, Project> = {
+const deviceProjects: Record<string, Project<PlaywrightTestOptions, PlaywrightWorkerOptions>> = {
   safari: {
     name: "safari",
     use: {
@@ -26,45 +26,35 @@ const deviceProjects: Record<string, Project> = {
     dependencies: ["setup"],
     testMatch: /.{0,5}\.(spec|test)\.ts/,
   },
-  // Note: Chromium based browsers not currently available via CI
-  //chrome: {
-  //  name: "Google Chrome",
-  //  use: {
-  //    ...devices["Desktop Chrome"],
-  //    channel: "chrome",
-  //    baseURL: baseURL,
-  //  },
-  //  dependencies: ["setup"],
-  //  testMatch: /.{0,5}\.(spec|test)\.ts/,
-  //},
-  //edge: {
-  //  name: "Microsoft Edge",
-  //  use: {
-  //    ...devices["Desktop Edge"],
-  //    channel: "msedge",
-  //    baseURL: baseURL,
-  //  },
-  //  dependencies: ["setup"],
-  //  testMatch: /.{0,5}\.(spec|test)\.ts/,
-  //},
-  //chromium: {
-  //   name: "chromium",
-  //   use: {
-  //     ...devices["Desktop Chrome"],
-  //     baseURL: baseURL,
-  //   },
-  //   dependencies: ["setup"],
-  //   testMatch: /.{0,5}\.(spec|test)\.ts/,
-  // },
-  // {
-  //   name: 'firefox',
-  //   use: {
-  //     ...devices['Desktop Firefox'],
-  //     baseURL: baseURL,
-  //   },
-  //   dependencies: ['setup'],
-  //   testMatch: /.{0,5}\.(spec|test)\.ts/,
-  // },
+  chrome: {
+    name: "chrome",
+    use: {
+      ...devices["Desktop Chrome"],
+      channel: "chrome",
+      baseURL: baseURL,
+    },
+    dependencies: ["setup"],
+    testMatch: /.{0,5}\.(spec|test)\.ts/,
+  },
+  edge: {
+    name: "edge",
+    use: {
+      ...devices["Desktop Edge"],
+      channel: "msedge",
+      baseURL: baseURL,
+    },
+    dependencies: ["setup"],
+    testMatch: /.{0,5}\.(spec|test)\.ts/,
+  },
+  firefox: {
+    name: "firefox",
+    use: {
+      ...devices["Desktop Firefox"],
+      baseURL: baseURL,
+    },
+    dependencies: ["setup"],
+    testMatch: /.{0,5}\.(spec|test)\.ts/,
+  },
 };
 
 /*
@@ -119,8 +109,9 @@ export default defineConfig({
       testMatch: /.{0,5}\.setup\.ts/,
       /* Proxy HTTPS traffic through the BC Gov proxy for auth */
       use: {
-        /* WebKit to match the device projects; it's the only browser in the e2e image */
-        browserName: "webkit",
+        /* Same browser as the device project */
+        defaultBrowserType: selectedDeviceProject.use?.defaultBrowserType,
+        channel: selectedDeviceProject.use?.channel,
         ...(process.env.E2E_HTTPS_PROXY && {
           proxy: {
             server: process.env.E2E_HTTPS_PROXY,
