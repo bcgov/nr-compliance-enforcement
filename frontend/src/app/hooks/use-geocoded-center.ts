@@ -24,8 +24,11 @@ export const useGeocodedCenter = (community: string | null | undefined): Geocode
 
     fetchRawGeocoderResponse(community, undefined, dispatch).then((response) => {
       const topFeature = response?.features?.[0];
+      // When the geocoder can't match the locality it still returns a PROVINCE precision result
+      // (an arbitrary point in Surrey), which should fall back to the province-wide view instead
+      const isMatched = topFeature?.properties?.matchPrecision !== "PROVINCE";
 
-      if (topFeature?.geometry?.coordinates && topFeature.geometry.coordinates.length >= 2) {
+      if (isMatched && topFeature?.geometry?.coordinates && topFeature.geometry.coordinates.length >= 2) {
         const [lng, lat] = topFeature.geometry.coordinates;
         setCenter({ lat, lng });
       } else {
