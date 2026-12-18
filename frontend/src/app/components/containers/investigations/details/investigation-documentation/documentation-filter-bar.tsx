@@ -3,29 +3,19 @@ import { Button } from "react-bootstrap";
 import { FilterButton } from "@components/common/filter-button";
 import { useDocumentationSearch } from "./hooks/use-documentation-search";
 import { Task } from "@/generated/graphql";
-import { useSelector } from "react-redux";
-import { selectCurrentDownload } from "@/app/store/reducers/bulk-download";
 import SearchInput from "@/app/components/common/search-input";
 
 type Props = {
-  investigationId: string;
   tasks?: Task[];
   toggleShowMobileFilters: MouseEventHandler;
   toggleShowDesktopFilters: MouseEventHandler;
-  onExport: () => void;
-  isExportDisabled: boolean;
 };
 
 export const DocumentationFilterBar: FC<Props> = ({
-  investigationId,
   tasks = [],
   toggleShowMobileFilters,
   toggleShowDesktopFilters,
-  onExport,
-  isExportDisabled,
 }) => {
-  const currentDownload = useSelector(selectCurrentDownload);
-  const isDownloadInProgress = currentDownload?.downloadId === investigationId;
   const { searchValues, setValues, clearValues, resetFilters, isDefaultFilters } = useDocumentationSearch();
 
   const handleSearchChange = (query: string) => {
@@ -116,18 +106,6 @@ export const DocumentationFilterBar: FC<Props> = ({
             Reset
           </Button>
         )}
-
-        <Button
-          id="documentation-export-btn"
-          variant="outline-primary"
-          size="sm"
-          className="icon-start ms-auto"
-          onClick={onExport}
-          disabled={isExportDisabled || isDownloadInProgress}
-        >
-          <i className="bi bi-download"></i>
-          <span className="ms-1">{isDownloadInProgress ? "Downloading..." : "Download and export data"}</span>
-        </Button>
       </div>
     </div>
   );

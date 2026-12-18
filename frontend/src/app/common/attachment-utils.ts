@@ -11,6 +11,9 @@ import { parseUTCDateToLocal } from "@/app/common/date-utils";
 import { Dispatch } from "@reduxjs/toolkit";
 import { format } from "date-fns";
 import { ToggleError } from "@common/toast";
+import { AppUser } from "@apptypes/app/app_user/app_user";
+import { InvestigationParty, Task } from "@/generated/graphql";
+import { getPartyName } from "@/app/common/party-name";
 
 export interface Attachment extends COMSObject {
   taskId: string | null;
@@ -18,6 +21,8 @@ export interface Attachment extends COMSObject {
   taskNumber?: number;
   takenBy?: string | null;
   takenByName?: string | null;
+  uploadedBy?: string | null;
+  uploadedByName?: string | null;
   sequenceNumber?: string | null;
   fileType?: string | null;
   description?: string | null;
@@ -217,6 +222,9 @@ export interface SearchAttachmentsResult {
   total: number;
 }
 
+export const buildUploadedByMeta = (appUserGuid?: string | null): Record<string, string> =>
+  appUserGuid ? { "uploaded-by": appUserGuid } : {};
+
 export interface ObjectMetadataItem {
   key: string;
   value: string;
@@ -233,6 +241,7 @@ export interface ParsedObjectMetadata {
   enforcementActionId: string | null;
   attachmentType: AttachmentEnum | null;
   takenBy: string | null;
+  uploadedBy: string | null;
   sequenceNumber: string | null;
   date: string | null;
   fileType: string | null;
@@ -336,6 +345,7 @@ export const fetchObjectsMetadata = async (
     const enforcementActionIdMeta = item.metadata.find((m) => m.key === "enforcement-action-id");
     const attachmentTypeMeta = item.metadata.find((m) => m.key === "attachment-type");
     const takenByMeta = item.metadata.find((m) => m.key === "taken-by");
+    const uploadedByMeta = item.metadata.find((m) => m.key === "uploaded-by");
     const sequenceMeta = item.metadata.find((m) => m.key === "sequence-number");
     const dateMeta = item.metadata.find((m) => m.key === "date");
     const fileTypeMeta = item.metadata.find((m) => m.key === "file-type");
@@ -359,6 +369,7 @@ export const fetchObjectsMetadata = async (
       attachmentType: validAttachmentType,
       date: dateMeta?.value ?? null,
       takenBy: takenByMeta?.value ?? null,
+      uploadedBy: uploadedByMeta?.value ?? null,
       sequenceNumber: sequenceMeta?.value ?? null,
       fileType: fileTypeMeta?.value ?? null,
       location: locationMeta?.value ?? null,
@@ -400,6 +411,41 @@ export const getExportFilename = (attachment: Attachment): string => {
   // Strip characters that are invalid in filenames or would nest folders in the zip
   const baseName = parts.filter(Boolean).join("_");
   return `${baseName.replace(/[\\/:*?"<>|]/g, "-")}${extension}`;
+};
+
+// Prepares investigation attachments for display and export: adds task numbers, matches "taken by" against
+// officers then parties, and keeps only attachments belonging to the provided tasks or enforcement actions
+export const prepareInvestigationAttachments = (
+  attachments: Attachment[],
+  tasks: Task[],
+  parties: InvestigationParty[],
+  officers: AppUser[] | null,
+): Attachment[] => {
+  // Get task numbers and match "taken by" against officers then parties
+  const items: Attachment[] = attachments.map((attachment) => {
+    const task = attachment.taskId ? tasks.find((t) => t.taskIdentifier === attachment.taskId) : undefined;
+    const officer = officers?.find((o) => o.app_user_guid === attachment.takenBy);
+    const party = parties.find((p) => p.partyIdentifier === attachment.takenBy);
+    let takenByName: string | null = null;
+    if (officer) {
+      takenByName = `${officer.last_name}, ${officer.first_name}`;
+    } else if (party) {
+      takenByName = getPartyName(party);
+    }
+    const uploader = attachment.uploadedBy
+      ? officers?.find((o) => o.app_user_guid === attachment.uploadedBy)
+      : undefined;
+    return {
+      ...attachment,
+      taskNumber: task?.taskNumber,
+      takenByName,
+      uploadedByName: uploader ? `${uploader.last_name}, ${uploader.first_name}` : null,
+    };
+  });
+
+  // Filter to only include attachments belonging to the provided tasks or enforcement actions
+  const taskIdentifiers = new Set(tasks.map((t) => t.taskIdentifier));
+  return items.filter((a) => a.enforcementActionId || (a.taskId && taskIdentifiers.has(a.taskId)));
 };
 
 // Convert output from File picker to COMS Object Array for display sizing info in Upload Component
@@ -573,6 +619,7 @@ export const fetchAttachmentsWithMetadata = async (
       enforcementActionId: metadata?.enforcementActionId ?? null,
       type: metadata?.attachmentType ?? null,
       takenBy: metadata?.takenBy ?? null,
+      uploadedBy: metadata?.uploadedBy ?? null,
       sequenceNumber: metadata?.sequenceNumber ?? null,
       fileType: metadata?.fileType ?? null,
       description: metadata?.description ?? null,

@@ -17,7 +17,10 @@ export const createDownloadProgressHandler = (toastId: Id): BulkDownloadProgress
     let message: string;
     let status: string | undefined;
     const fileLabel = fileCount > 1 ? `File ${fileIndex + 1} of ${fileCount}` : "";
-    if (phase === "compressing") {
+    if (phase === "generating") {
+      message = "Download in progress, do not close the NatSuite application.";
+      status = `Generating documents… ${fileIndex + 1} of ${fileCount}`;
+    } else if (phase === "compressing") {
       message = "Download in progress, do not close the NatSuite application.";
       status = `${fileLabel}: Adding to zip…`;
     } else if (phase === "finalizing") {
@@ -38,13 +41,16 @@ export const createDownloadProgressHandler = (toastId: Id): BulkDownloadProgress
       toastId,
       <>
         <div>{message}</div>
-        <ProgressBar
-          now={overall}
-          label={`${overall}%`}
-          animated
-          striped
-          className="mt-3"
-        />
+        {/* Hidden while documents generate, so the bar only ever moves forward once zipping starts */}
+        {phase !== "generating" && (
+          <ProgressBar
+            now={overall}
+            label={`${overall}%`}
+            animated
+            striped
+            className="mt-3"
+          />
+        )}
         {status && <div className="text-muted mt-1 small">{status}</div>}
       </>,
     );

@@ -1,6 +1,5 @@
 import { FC, useCallback, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { useSelector } from "react-redux";
 import { gql } from "graphql-request";
 import { CloseButton, Collapse, Offcanvas } from "react-bootstrap";
 import { TaskList } from "@/app/components/containers/investigations/details/investigation-task/task-list";
@@ -11,17 +10,9 @@ import { useTaskSearch } from "./hooks/use-task-search";
 import { useGraphQLMutation } from "@/app/graphql/hooks/useGraphQLMutation";
 import { Investigation, Task } from "@/generated/graphql";
 import type { CreateUpdateTaskInput } from "@/generated/graphql";
-import { DismissToast, TOAST_POSITION, ToggleError, ToggleInformation, ToggleSuccess } from "@/app/common/toast";
+import { ToggleError, ToggleSuccess } from "@/app/common/toast";
 import { useModalDirtyWarning } from "@/app/hooks/use-unsaved-changes-warning";
-import { useAppDispatch, useAppSelector } from "@/app/hooks/hooks";
-import { selectTaskCategory, selectTaskStatus } from "@/app/store/reducers/code-table-selectors";
-import { selectOfficers } from "@/app/store/reducers/officer";
-import { selectCurrentDownload } from "@/app/store/reducers/bulk-download";
-import { exportTasksList } from "@/app/store/reducers/documents-thunks";
-import { createDownloadProgressHandler } from "@/app/common/attachment-download-helper";
-import { escapeCsvCell } from "@/app/common/methods";
 import { useInvestigationReadOnly } from "../../hooks/use-investigation-read-only";
-import { formatDateObjectAsString, parseUTCTimestampToLocal } from "@/app/common/date-utils";
 
 const CREATE_TASK = gql`
   mutation CreateTask($input: CreateUpdateTaskInput!) {
@@ -39,7 +30,6 @@ interface InvestigationTasksNewProps {
 
 export const InvestigationTasksNew: FC<InvestigationTasksNewProps> = ({ investigationGuid, investigationData }) => {
   const navigate = useNavigate();
-  const dispatch = useAppDispatch();
   const isReadOnly = useInvestigationReadOnly(investigationGuid);
   const [showAddTaskModal, setShowAddTaskModal] = useState(false);
   const [showMobileFilters, setShowMobileFilters] = useState(false);
@@ -48,12 +38,6 @@ export const InvestigationTasksNew: FC<InvestigationTasksNewProps> = ({ investig
   const { handleChildDirtyChange, hideCallback } = useModalDirtyWarning();
 
   const { searchValues } = useTaskSearch();
-
-  const taskCategories = useAppSelector(selectTaskCategory);
-  const taskStatuses = useAppSelector(selectTaskStatus);
-  const officers = useAppSelector(selectOfficers);
-  const currentDownload = useSelector(selectCurrentDownload);
-  const isDownloadInProgress = currentDownload?.downloadId === investigationGuid;
 
   const toggleShowMobileFilters = useCallback(() => setShowMobileFilters((prev) => !prev), []);
   const toggleShowDesktopFilters = useCallback(() => setShowDesktopFilters((prev) => !prev), []);
@@ -97,63 +81,6 @@ export const InvestigationTasksNew: FC<InvestigationTasksNewProps> = ({ investig
     if (result === false) return;
     setShowAddTaskModal(false);
   };
-
-  const handleExportTasks = useCallback(async () => {
-    let toastId: ReturnType<typeof ToggleInformation> | undefined;
-    try {
-      toastId = ToggleInformation("Download in progress, do not close the NatSuite application.", {
-        position: TOAST_POSITION,
-        autoClose: false,
-        closeOnClick: false,
-        closeButton: false,
-        draggable: false,
-      });
-
-      const sortedTasks = [...filteredTasks].sort((a, b) => (a.taskNumber ?? 0) - (b.taskNumber ?? 0));
-
-      const headers = ["Task #", "Category", "Subject", "Status", "Officer assigned", "Due date", "Last updated"];
-
-      const rows = sortedTasks.map((t) => {
-        const category = taskCategories.find((c) => c.value === t.taskCategoryTypeCode)?.label ?? "";
-        const status = taskStatuses.find((s) => s.value === t.taskStatusCode)?.label ?? "";
-        const officer = officers?.find((o) => o.app_user_guid === t.assignedUserIdentifier);
-        const officerName = officer ? `${officer.last_name}, ${officer.first_name}` : "";
-
-        return [
-          `Task ${t.taskNumber ?? ""}`,
-          category,
-          t.subject ?? "",
-          status,
-          officerName,
-          formatDateObjectAsString(parseUTCTimestampToLocal(t.dueDate ?? undefined), { format: "date" }),
-          formatDateObjectAsString(parseUTCTimestampToLocal(t.updatedDate ?? t.createdDate ?? undefined), {
-            format: "dateTime",
-          }),
-        ]
-          .map((v) => escapeCsvCell(v ?? ""))
-          .join(",");
-      });
-
-      const csv = [headers.join(","), ...rows].join("\n");
-
-      const onProgress = createDownloadProgressHandler(toastId);
-
-      await dispatch(
-        exportTasksList(
-          investigationGuid,
-          investigationData?.name,
-          sortedTasks.map((t) => ({ taskIdentifier: t.taskIdentifier, taskNumber: t.taskNumber ?? 0 })),
-          csv,
-          onProgress,
-        ),
-      );
-    } catch (error) {
-      console.error("Task export error:", error);
-      ToggleError("Download failed. Please try again.");
-    } finally {
-      if (toastId !== undefined) DismissToast(toastId);
-    }
-  }, [filteredTasks, taskCategories, taskStatuses, officers, investigationGuid, investigationData?.name, dispatch]);
 
   const renderDesktopFilterSection = () => (
     <Collapse
@@ -199,9 +126,6 @@ export const InvestigationTasksNew: FC<InvestigationTasksNewProps> = ({ investig
       <TaskFilterBar
         toggleShowMobileFilters={toggleShowMobileFilters}
         toggleShowDesktopFilters={toggleShowDesktopFilters}
-        onExport={handleExportTasks}
-        isExportDisabled={filteredTasks.length === 0}
-        isDownloadInProgress={isDownloadInProgress}
         onAddTask={() => setShowAddTaskModal(true)}
         isAddTaskDisabled={isReadOnly}
       />
