@@ -194,6 +194,13 @@ test.describe("Investigation Notifications", () => {
     await parksPage.locator("#notifications-saved-tab").click();
     await notification.getByRole("button", { name: "Actions Menu" }).click();
     await expect(notification.getByRole("button", { name: "Unsave" })).toBeVisible();
+    // A saved notification can't be hidden anymore
+    await expect(notification.getByRole("button", { name: "Hide" })).toHaveCount(0);
+    await notification.getByRole("button", { name: "Unsave" }).click();
+    await expect(notification).toHaveCount(0);
+
+    await parksPage.locator("#notifications-investigation-tab").click();
+    await notification.getByRole("button", { name: "Actions Menu" }).click();
     await notification.getByRole("button", { name: "Hide" }).click();
     await expect(notification).toHaveCount(0);
     await parksContext.close();
