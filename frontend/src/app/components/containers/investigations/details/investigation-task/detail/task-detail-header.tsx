@@ -10,9 +10,9 @@ import { selectTaskStatus } from "@/app/store/reducers/code-table-selectors";
 import { useGraphQLMutation } from "@/app/graphql/hooks/useGraphQLMutation";
 import { ToggleError, ToggleSuccess } from "@/app/common/toast";
 import { Button } from "react-bootstrap";
-import { exportTask } from "@/app/store/reducers/documents-thunks";
 import { ChangeStatusModal } from "@/app/components/common/change-status-modal";
 import { useInvestigationReadOnly } from "../../../hooks/use-investigation-read-only";
+import { exportTask } from "@/app/store/reducers/investigation-export-thunks";
 
 const UPDATE_TASK = gql`
   mutation UpdateTask($input: CreateUpdateTaskInput!) {
