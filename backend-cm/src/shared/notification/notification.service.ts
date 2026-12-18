@@ -76,6 +76,8 @@ export class NotificationService {
     }
   }
 
+  // If we have a use-case in the future for updating multiple notifications at once,
+  // consider refactoring this to allow other fields to be updated and renaming
   async updateViewed(notificationGuids: string[]): Promise<number> {
     try {
       const { count } = await this.prisma.notification.updateMany({
