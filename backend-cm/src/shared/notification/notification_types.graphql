@@ -1,0 +1,23 @@
+type Notification {
+  notificationGuid: String!
+  event: Event!
+  isUnread: Boolean!
+  isSaved: Boolean!
+}
+
+type NotificationResult {
+  items: [Notification!]!
+  pageInfo: PageInfo!
+}
+
+input NotificationFilters {
+  savedIndicator: Boolean
+  targetEntityTypeCode: String
+}
+
+input UpdateNotificationInput {
+  notificationGuid: String!
+  unreadIndicator: Boolean
+  savedIndicator: Boolean
+  hiddenIndicator: Boolean
+}

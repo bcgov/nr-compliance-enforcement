@@ -146,7 +146,6 @@ export const setActiveComplaintsViewType = (viewType: "list" | "map") => ({
 });
 
 //-- selectors
-export const alertCount = (state: RootState) => state.app.alerts;
 export const isSidebarOpen = (state: RootState) => state.app.isSidebarOpen;
 
 export const profileInitials = (state: RootState) => {
@@ -607,7 +606,6 @@ export const validateComsAccess =
 
 //-- reducer
 const initialState: AppState = {
-  alerts: 1,
   profile: {
     givenName: "",
     surName: "",

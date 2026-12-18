@@ -3,7 +3,9 @@ import { office } from "./office";
 import { app_user_activity_xref } from "./app_user_activity_xref";
 import { app_user_team_xref } from "./app_user_team_xref";
 import { case_file } from "./case_file";
+import { notification } from "./notification";
 import { party } from "./party";
+import { subscription } from "./subscription";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class app_user {
@@ -64,6 +66,12 @@ export class app_user {
   @ApiProperty({ isArray: true, type: () => case_file })
   case_file: case_file[];
 
+  @ApiProperty({ isArray: true, type: () => notification })
+  notification: notification[];
+
   @ApiProperty({ isArray: true, type: () => party })
   party: party[];
+
+  @ApiProperty({ isArray: true, type: () => subscription })
+  subscription: subscription[];
 }
