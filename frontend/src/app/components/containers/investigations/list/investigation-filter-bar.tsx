@@ -40,9 +40,8 @@ export const InvestigationFilterBar: FC<Props> = ({ toggleShowMobileFilters, tog
     }
     return map;
   }, [agencyOfficers]);
-  const { sourceOptions, decisionOptions, actOptions, regulationOptions } = useInvestigationFilterOptions(
-    searchValues.act,
-  );
+  const { sourceOptions, decisionOptions, decisionReasonOptions, actOptions, regulationOptions } =
+    useInvestigationFilterOptions(searchValues.act);
 
   const removeFilter = useCallback(
     (filterName: string) => {
@@ -50,6 +49,8 @@ export const InvestigationFilterBar: FC<Props> = ({ toggleShowMobileFilters, tog
         clearValues(["startDate", "endDate"]);
       } else if (filterName === "act") {
         clearValues(["act", "regulation"]);
+      } else if (filterName === "decision") {
+        clearValues(["decision", "decisionReason"]);
       } else {
         clearValues(filterName as keyof typeof searchValues);
       }
@@ -76,7 +77,14 @@ export const InvestigationFilterBar: FC<Props> = ({ toggleShowMobileFilters, tog
     return searchValues.startDate != null || searchValues.endDate != null;
   };
 
-  const decisionLabel = decisionOptions.find((option) => option.value === searchValues.decision)?.label;
+  const decisionReasonLabel = decisionReasonOptions.find(
+    (option) => option.value === searchValues.decisionReason,
+  )?.label;
+  const selectedDecisionLabel = decisionOptions.find((option) => option.value === searchValues.decision)?.label;
+  const decisionLabel =
+    selectedDecisionLabel && decisionReasonLabel
+      ? `${selectedDecisionLabel} - ${decisionReasonLabel}`
+      : selectedDecisionLabel;
 
   const getDateRangeLabel = (): string => {
     const { startDate, endDate } = searchValues;

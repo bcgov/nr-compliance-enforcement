@@ -1,4 +1,5 @@
 import { formatPhonenumber } from "src/common/methods";
+import { toDecisionLabel } from "src/external_api/investigation/decision_label";
 
 // Shared by the party report builders: party-level types, query fields, code tables and section helpers
 
@@ -162,6 +163,7 @@ export const partyReportCodeTableFields = `
   enforcementActionCodes {
     enforcementActionCode
     shortDescription
+    noEnforcementActionIndicator
   }
   ticketOutcomeCodes {
     ticketOutcomeCode
@@ -197,7 +199,9 @@ export const buildCodeMaps = (codeTables: ReportCodeTables): ReportCodeMaps => (
     ]),
   ),
   agencies: toCodeMap(codeTables.agencyCodes, "agencyCode"),
-  enforcementActions: toCodeMap(codeTables.enforcementActionCodes, "enforcementActionCode"),
+  enforcementActions: new Map<string, string>(
+    codeTables.enforcementActionCodes.map((c) => [c.enforcementActionCode, toDecisionLabel(c)]),
+  ),
   ticketOutcomes: toCodeMap(codeTables.ticketOutcomeCodes, "ticketOutcomeCode"),
 });
 

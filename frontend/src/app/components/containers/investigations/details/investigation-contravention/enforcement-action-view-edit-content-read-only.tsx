@@ -2,8 +2,9 @@ import { FC } from "react";
 import { Contravention, EnforcementAction, InvestigationParty } from "@/generated/graphql";
 import { formatDateObjectAsString, parseUTCDateToLocal } from "@/app/common/date-utils";
 import { Attachment, MAX_ATTACHMENT_PREVIEWS } from "@/app/common/attachment-utils";
+import { useAppSelector } from "@/app/hooks/hooks";
+import { selectNoEnforcementActionCodes } from "@/app/store/reducers/code-table-selectors";
 import {
-  NON_EA_DECISION_CODES,
   CODE_WARNING,
   CODE_VIOLATION_TICKET,
   CODE_ADMINISTRATIVE_SANCTION,
@@ -74,7 +75,8 @@ export const EnforcementActionViewEditContentReadOnly: FC<EnforcementActionViewE
 }) => {
   const ticket = enforcementAction.ticket;
   const code = enforcementAction.enforcementActionCode?.enforcementActionCode ?? "";
-  const isNonEADecision = NON_EA_DECISION_CODES.has(code);
+  const noEnforcementActionCodes = useAppSelector(selectNoEnforcementActionCodes);
+  const isNonEADecision = noEnforcementActionCodes.has(code);
 
   let decisionDetail: { label: string; value?: string } | null = null;
 

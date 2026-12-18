@@ -33,8 +33,8 @@ export class EnforcementActionService {
   private readonly logger = new Logger(EnforcementActionService.name);
 
   // Maps a decision code to the fields for its decision-detail table, given a flat
-  // create/update input. Returns null for decisions with no dedicated table (Unfounded,
-  // Unsolved, Violation Ticket - ticket is handled by the existing ticket-specific logic).
+  // create/update input. Returns null for decisions with no dedicated table ("No enforcement
+  // action" decisions, Violation Ticket - ticket is handled by the existing ticket-specific logic).
   private buildDecisionDetailData(
     code: string | undefined,
     input: CreateEnforcementActionInput | UpdateEnforcementActionInput,

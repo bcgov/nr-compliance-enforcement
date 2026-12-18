@@ -1,3 +1,4 @@
+import { getDecisionLabel } from "./enforcement-action-constants";
 import { FC, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Contravention, EnforcementAction, InvestigationParty } from "@/generated/graphql";
@@ -90,10 +91,11 @@ export const EnforcementActionViewEditContent: FC<EnforcementActionViewEditConte
     </ExpandableContent>
   );
 
-  const enforcementActionLabel =
+  const enforcementActionLabel = getDecisionLabel(
     enforcementActionCodes.find(
       (c) => c.enforcementActionCode === enforcementAction?.enforcementActionCode?.enforcementActionCode,
-    )?.shortDescription ?? "";
+    ),
+  );
 
   const ticketOutcomeLabel =
     ticketOutcomeCodes.find((c) => c.ticketOutcomeCode === enforcementAction?.ticket?.ticketOutcomeCode)

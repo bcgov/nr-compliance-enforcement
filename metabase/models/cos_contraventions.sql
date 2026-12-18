@@ -172,10 +172,13 @@ FROM
           '-'
         )
       end as "Party",
-      coalesce(eac.short_description, 'No decision') as "Decision",
-      -- set date issued for Unfounded/Unsolved so the Decision Date Issued filter includes them
       case
-        when ea.enforcement_action_code not in ('UNFD', 'UNSL') then ea.date_issued
+        when eac.no_enforcement_action_ind then 'No enforcement action - ' || eac.short_description
+        else coalesce(eac.short_description, 'No decision')
+      end as "Decision",
+      -- set date issued for "No enforcement action" decisions so the Decision Date Issued filter includes them
+      case
+        when not eac.no_enforcement_action_ind then ea.date_issued
       end as "Date Issued",
       ea.date_issued as "Decision Date Issued",
       iss.last_name || ', ' || iss.first_name as "Issuing Officer",

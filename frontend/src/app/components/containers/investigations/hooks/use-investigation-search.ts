@@ -7,6 +7,7 @@ import { selectInvestigationListUrl } from "@store/reducers/investigation-list-u
 import { appUserGuid as selectAppUserGuid, selectDefaultRegion } from "@store/reducers/app";
 import { Roles } from "@/app/types/app/roles";
 import { formatDateObjectAsString, parseUTCDateToLocal } from "@/app/common/date-utils";
+import { NO_ENFORCEMENT_ACTION } from "@/app/components/containers/investigations/details/investigation-contravention/enforcement-action-constants";
 
 export interface InvestigationSearchParams {
   search: string;
@@ -24,6 +25,7 @@ export interface InvestigationSearchParams {
   act: string | null;
   regulation: string | null;
   decision: string | null;
+  decisionReason: string | null;
   sortBy: string;
   sortOrder: string;
   page: number;
@@ -47,6 +49,7 @@ const DEFAULT_SEARCH_VALUES: InvestigationSearchParams = {
   act: null,
   regulation: null,
   decision: null,
+  decisionReason: null,
   sortBy: "openedTimestamp",
   sortOrder: SORT_TYPES.DESC,
   page: 1,
@@ -70,6 +73,7 @@ const FILTER_KEYS: (keyof InvestigationSearchParams)[] = [
   "act",
   "regulation",
   "decision",
+  "decisionReason",
 ];
 
 const serializeDate = (date: Date | null): string | undefined =>
@@ -125,6 +129,8 @@ export const useInvestigationSearch = () => {
       act: searchParams.get("act"),
       regulation: searchParams.get("act") ? searchParams.get("regulation") : null,
       decision: searchParams.get("decision"),
+      decisionReason:
+        searchParams.get("decision") === NO_ENFORCEMENT_ACTION ? searchParams.get("decisionReason") : null,
       sortBy: searchParams.get("sortBy") || DEFAULT_SEARCH_VALUES.sortBy,
       sortOrder: searchParams.get("sortOrder") || DEFAULT_SEARCH_VALUES.sortOrder,
       page: parseInt(searchParams.get("page") || "1", 10),
@@ -204,7 +210,7 @@ export const useInvestigationSearch = () => {
       if (appUserGuid) {
         return { investigationStatus: "OPEN", primaryInvestigator: appUserGuid };
       }
-    } else if (UserService.hasRole(Roles.NROS) && (appUserGuid)) {
+    } else if (UserService.hasRole(Roles.NROS) && appUserGuid) {
       return { investigationStatus: "OPEN", primaryInvestigator: appUserGuid };
     }
     return {};
@@ -231,9 +237,16 @@ export const useInvestigationSearch = () => {
     return FILTER_KEYS.every((key) => (searchValues[key] ?? null) === (defaults[key] ?? null));
   }, [searchValues, getDefaultFilterValues]);
 
+  // "No enforcement action" is not a decision code: search by its reason's code, or by any reason when none is picked
   const getFilters = useCallback(() => {
-    const { viewType, page, pageSize, ...filters } = searchValues;
-    return { ...filters, leadAgency: getUserAgency() };
+    const { viewType, page, pageSize, decision, decisionReason, ...filters } = searchValues;
+    const isNoEnforcementAction = decision === NO_ENFORCEMENT_ACTION;
+    return {
+      ...filters,
+      decision: isNoEnforcementAction ? decisionReason : decision,
+      noEnforcementAction: isNoEnforcementAction && !decisionReason ? true : null,
+      leadAgency: getUserAgency(),
+    };
   }, [searchValues]);
 
   return {
