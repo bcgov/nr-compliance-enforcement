@@ -1,3 +1,4 @@
+import { getDecisionLabel } from "./enforcement-action-constants";
 import { FC } from "react";
 import { Button, Dropdown } from "react-bootstrap";
 import { CompTable } from "@components/common/comp-table";
@@ -115,9 +116,11 @@ export const ContraventionTable: FC<ContraventionTableProps> = ({
         return (
           <div className="d-flex flex-column gap-1 align-items-start">
             {enforcementActions.filter(Boolean).map((ea) => {
-              const actionLabel = enforcementActionCodes.find(
-                (c) => c.enforcementActionCode === ea.enforcementActionCode?.enforcementActionCode,
-              )?.shortDescription;
+              const actionLabel = getDecisionLabel(
+                enforcementActionCodes.find(
+                  (c) => c.enforcementActionCode === ea.enforcementActionCode?.enforcementActionCode,
+                ),
+              );
 
               const outcomeLabel = ticketOutcomeCodes.find(
                 (c) => c.ticketOutcomeCode === ea.ticket?.ticketOutcomeCode,

@@ -904,7 +904,7 @@ export class CodeTableService {
       case "enforcement-action-type": {
         const { data } = await get(token, {
           query:
-            "{ enforcementActionCodes { enforcementActionCode shortDescription longDescription displayOrder activeIndicator agencyCode }}",
+            "{ enforcementActionCodes { enforcementActionCode shortDescription longDescription displayOrder activeIndicator agencyCode noEnforcementActionIndicator }}",
         });
         const results = data.enforcementActionCodes;
         return results;

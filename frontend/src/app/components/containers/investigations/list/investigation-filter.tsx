@@ -21,6 +21,7 @@ import { FEATURE_TYPES } from "@/app/constants/feature-flag-types";
 import { Button } from "react-bootstrap";
 import { useGraphQLQuery } from "@/app/graphql/hooks";
 import { InvestigationAssignees } from "@/generated/graphql";
+import { NO_ENFORCEMENT_ACTION } from "@/app/components/containers/investigations/details/investigation-contravention/enforcement-action-constants";
 
 const INVESTIGATION_ASSIGNEES = gql`
   query InvestigationAssignees($leadAgency: String!) {
@@ -89,9 +90,8 @@ export const InvestigationFilter: FC = () => {
     ),
   );
 
-  const { sourceOptions, decisionOptions, actOptions, actGroups, regulationOptions } = useInvestigationFilterOptions(
-    searchValues.act,
-  );
+  const { sourceOptions, decisionOptions, decisionReasonOptions, actOptions, actGroups, regulationOptions } =
+    useInvestigationFilterOptions(searchValues.act);
 
   const handleFieldChange = (fieldName: keyof InvestigationSearchParams) => (option: Option | null) => {
     setValues({ [fieldName]: option?.value });
@@ -99,6 +99,10 @@ export const InvestigationFilter: FC = () => {
 
   const handleActChange = (option: Option | null) => {
     setValues({ act: option?.value, regulation: null });
+  };
+
+  const handleDecisionChange = (option: Option | null) => {
+    setValues({ decision: option?.value, decisionReason: null });
   };
 
   const handleDateRangeChange = (dates: [Date, Date]) => {
@@ -275,8 +279,18 @@ export const InvestigationFilter: FC = () => {
         decisionOptions,
         "Select",
         decisionOptions.find((option) => option.value === searchValues.decision) || null,
-        handleFieldChange("decision"),
+        handleDecisionChange,
       )}
+
+      {searchValues.decision === NO_ENFORCEMENT_ACTION &&
+        renderSelectFilter(
+          "decision-reason",
+          "Reason",
+          decisionReasonOptions,
+          "Select",
+          decisionReasonOptions.find((option) => option.value === searchValues.decisionReason) || null,
+          handleFieldChange("decisionReason"),
+        )}
     </div>
   );
 };

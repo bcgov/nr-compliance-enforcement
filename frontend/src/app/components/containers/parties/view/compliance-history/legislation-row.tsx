@@ -5,6 +5,7 @@ import { selectCodeTable } from "@/app/store/reducers/code-table";
 import { FC, Fragment } from "react";
 import { PartyHistoryContravention } from "@/generated/graphql";
 import { buildLegislationDisplayParts, formatCitationWithAct } from "@/app/types/app/legislation";
+import { getDecisionLabel } from "@/app/components/containers/investigations/details/investigation-contravention/enforcement-action-constants";
 
 export type LegislationRowProps = {
   contravention: PartyHistoryContravention;
@@ -40,9 +41,11 @@ export const LegislationRow: FC<LegislationRowProps> = ({ contravention, partyRe
         <Fragment key={enforcementAction?.enforcementActionIdentifier}>
           <span>{displayText}</span>
           <span>
-            {enforcementActions.find(
-              (ea) => ea.enforcementActionCode === enforcementAction?.enforcementActionCode.enforcementActionCode,
-            )?.shortDescription ?? ""}
+            {getDecisionLabel(
+              enforcementActions.find(
+                (ea) => ea.enforcementActionCode === enforcementAction?.enforcementActionCode.enforcementActionCode,
+              ),
+            )}
             {enforcementAction?.ticket?.ticketOutcomeCode &&
               ` (${
                 ticketOutcomes.find((t) => t.ticketOutcomeCode === enforcementAction?.ticket?.ticketOutcomeCode)
