@@ -15,6 +15,7 @@ import AttachmentEnum from "@constants/attachment-enum";
 import { AttachmentTypeConfig, getAttachmentConfig, isSecureAttachmentType } from "@/app/types/app/attachment-config";
 import { InvestigationAttachmentReference } from "@/generated/graphql";
 import { ComplaintAttachmentReference } from "@apptypes/app/complaints/complaint-attachment-reference";
+import { ApiRequestParameters } from "@/app/types/app/api-request-parameters";
 
 interface SaveAttachmentParams {
   dispatch: any;
@@ -29,6 +30,7 @@ interface SaveAttachmentParams {
   attachmentConfig: AttachmentTypeConfig;
   extendedMeta?: Record<string, string>;
   onUploadProgress?: (progressEvent: AxiosProgressEvent) => void;
+  isSilent?: boolean;
 }
 
 interface DeleteAttachmentParams {
@@ -110,6 +112,41 @@ const buildAttachmentHeader = ({
   return header;
 };
 
+// Resolve and attach thumbnail details for any image attachments
+const addThumbnails = async (
+  dispatch: any,
+  attachments: COMSObject[],
+  parameters: ApiRequestParameters<{}>,
+  attachmentConfig: AttachmentTypeConfig,
+  identifier: string,
+  subIdentifier: string | undefined,
+  attachmentType: AttachmentEnum,
+): Promise<void> => {
+  for (const attachment of attachments) {
+    if (!isImage(attachment.name)) {
+      continue;
+    }
+    const thumbHeader = buildAttachmentHeader({
+      attachmentConfig,
+      identifier,
+      subIdentifier,
+      attachmentType,
+      contentType: "",
+      isThumb: true,
+      attachmentName: attachment?.name,
+      attachmentId: attachment?.id,
+    });
+    const thumbArrayResponse = await get<Array<COMSObject>>(dispatch, parameters, thumbHeader);
+    const thumbId = thumbArrayResponse[0]?.id;
+    if (thumbId) {
+      const thumbParameters = generateApiParameters(`${config.COMS_URL}/object/${thumbId}?download=url`);
+      const thumbResponse = await get<string>(dispatch, thumbParameters);
+      attachment.imageIconString = thumbResponse;
+      attachment.imageIconId = thumbId;
+    }
+  }
+};
+
 // Get list of the attachments
 export const getAttachments =
   (
@@ -117,6 +154,7 @@ export const getAttachments =
     subIdentifier: string | undefined,
     attachmentType: AttachmentEnum,
     includeThumbnails: boolean = true,
+    throwOnError: boolean = false,
   ): AppThunk<Promise<COMSObject[]>> =>
   async (dispatch) => {
     const attachmentList: COMSObject[] = [];
@@ -136,27 +174,16 @@ export const getAttachments =
       let response = await get<Array<COMSObject>>(dispatch, parameters, header);
 
       if (response && from(response).any()) {
-        for (const attachment of response) {
-          if (includeThumbnails && isImage(attachment.name)) {
-            const thumbHeader = buildAttachmentHeader({
-              attachmentConfig,
-              identifier,
-              subIdentifier,
-              attachmentType,
-              contentType: "",
-              isThumb: true,
-              attachmentName: attachment?.name,
-              attachmentId: attachment?.id,
-            });
-            const thumbArrayResponse = await get<Array<COMSObject>>(dispatch, parameters, thumbHeader);
-            const thumbId = thumbArrayResponse[0]?.id;
-            if (thumbId) {
-              const thumbParameters = generateApiParameters(`${config.COMS_URL}/object/${thumbId}?download=url`);
-              const thumbResponse = await get<string>(dispatch, thumbParameters);
-              attachment.imageIconString = thumbResponse;
-              attachment.imageIconId = thumbId;
-            }
-          }
+        if (includeThumbnails) {
+          await addThumbnails(
+            dispatch,
+            response,
+            parameters,
+            attachmentConfig,
+            identifier,
+            subIdentifier,
+            attachmentType,
+          );
         }
 
         attachmentList.push(...response);
@@ -186,6 +213,9 @@ export const getAttachments =
       }
       return attachmentList;
     } catch (error) {
+      if (throwOnError) {
+        throw error;
+      }
       console.error(error);
       ToggleError(`Error retrieving attachments`);
       return [];
@@ -366,6 +396,7 @@ const saveSingleAttachment = async ({
   attachmentConfig,
   extendedMeta,
   onUploadProgress,
+  isSilent = false,
 }: SaveAttachmentParams) => {
   const attachmentIdentifier = subIdentifier ?? identifier;
   const attachmentName = injectIdentifierToFilename(attachment.name, attachmentIdentifier, attachmentType);
@@ -455,7 +486,9 @@ const saveSingleAttachment = async ({
           ),
         ),
     );
-    ToggleSuccess(`Attachment "${attachment.name}" saved`);
+    if (!isSilent) {
+      ToggleSuccess(`Attachment "${attachment.name}" saved`);
+    }
   }
 };
 
@@ -468,6 +501,7 @@ interface SaveAttachmentsParams {
   extendedMeta?: Record<string, string>;
   onUploadProgress?: (progressEvent: AxiosProgressEvent) => void;
   throwOnError?: boolean;
+  isSilent?: boolean;
 }
 
 export const saveAttachments =
@@ -480,6 +514,7 @@ export const saveAttachments =
     extendedMeta,
     onUploadProgress,
     throwOnError,
+    isSilent,
   }: SaveAttachmentsParams): AppThunk<Promise<void>> =>
   async (dispatch) => {
     if (!attachments) {
@@ -528,6 +563,7 @@ export const saveAttachments =
           isComplaintAttachment,
           attachmentConfig,
           extendedMeta,
+          isSilent,
           onUploadProgress,
         });
       } catch (error) {
