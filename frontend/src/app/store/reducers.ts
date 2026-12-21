@@ -19,7 +19,6 @@ const appPersistConfig = {
   storage: storage,
   whitelist: [
     "profile",
-    "alerts",
     "notifications",
     "configurations",
     "codeTableVersion",

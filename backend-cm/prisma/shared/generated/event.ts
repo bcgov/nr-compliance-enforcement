@@ -1,5 +1,6 @@
 import { event_entity_type_code } from "./event_entity_type_code";
 import { event_verb_type_code } from "./event_verb_type_code";
+import { notification } from "./notification";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class event {
@@ -45,6 +46,9 @@ export class event {
   @ApiPropertyOptional({ type: Date })
   update_utc_timestamp?: Date;
 
+  @ApiPropertyOptional({ type: Date })
+  notified_utc_timestamp?: Date;
+
   @ApiProperty({ type: () => event_entity_type_code })
   event_entity_type_code_event_actor_entity_type_codeToevent_entity_type_code: event_entity_type_code;
 
@@ -56,4 +60,7 @@ export class event {
 
   @ApiProperty({ type: () => event_entity_type_code })
   event_entity_type_code_event_target_entity_type_codeToevent_entity_type_code: event_entity_type_code;
+
+  @ApiProperty({ isArray: true, type: () => notification })
+  notification: notification[];
 }

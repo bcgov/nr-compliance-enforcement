@@ -88,7 +88,9 @@ model app_user {
   app_user_activity_xref app_user_activity_xref[]
   app_user_team_xref     app_user_team_xref[]
   case_file              case_file[]
+  notification           notification[]
   party                  party[]
+  subscription           subscription[]
 
   @@schema("shared")
 }
@@ -408,28 +410,31 @@ model event {
   create_utc_timestamp                                                         DateTime                @default(now()) @db.Timestamp(6)
   update_user_id                                                               String?                 @db.VarChar(32)
   update_utc_timestamp                                                         DateTime?               @db.Timestamp(6)
+  notified_utc_timestamp                                                       DateTime?               @db.Timestamp(6)
   event_entity_type_code_event_actor_entity_type_codeToevent_entity_type_code  event_entity_type_code  @relation("event_actor_entity_type_codeToevent_entity_type_code", fields: [actor_entity_type_code], references: [event_entity_type_code], onDelete: NoAction, onUpdate: NoAction)
   event_verb_type_code_event_event_verb_type_codeToevent_verb_type_code        event_verb_type_code    @relation("event_event_verb_type_codeToevent_verb_type_code", fields: [event_verb_type_code], references: [event_verb_type_code], onDelete: NoAction, onUpdate: NoAction)
   event_entity_type_code_event_source_entity_type_codeToevent_entity_type_code event_entity_type_code? @relation("event_source_entity_type_codeToevent_entity_type_code", fields: [source_entity_type_code], references: [event_entity_type_code], onDelete: NoAction, onUpdate: NoAction)
   event_entity_type_code_event_target_entity_type_codeToevent_entity_type_code event_entity_type_code  @relation("event_target_entity_type_codeToevent_entity_type_code", fields: [target_entity_type_code], references: [event_entity_type_code], onDelete: NoAction, onUpdate: NoAction)
+  notification                                                                 notification[]
 
   @@schema("shared")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model event_entity_type_code {
-  event_entity_type_code                                      String    @unique @db.VarChar(16)
-  short_description                                           String    @db.VarChar(64)
-  long_description                                            String?   @db.VarChar(256)
+  event_entity_type_code                                      String         @unique @db.VarChar(16)
+  short_description                                           String         @db.VarChar(64)
+  long_description                                            String?        @db.VarChar(256)
   display_order                                               Int?
-  active_ind                                                  Boolean   @default(true)
-  create_user_id                                              String    @db.VarChar(32)
-  create_utc_timestamp                                        DateTime  @default(now()) @db.Timestamp(6)
-  update_user_id                                              String?   @db.VarChar(32)
-  update_utc_timestamp                                        DateTime? @db.Timestamp(6)
-  event_event_actor_entity_type_codeToevent_entity_type_code  event[]   @relation("event_actor_entity_type_codeToevent_entity_type_code")
-  event_event_source_entity_type_codeToevent_entity_type_code event[]   @relation("event_source_entity_type_codeToevent_entity_type_code")
-  event_event_target_entity_type_codeToevent_entity_type_code event[]   @relation("event_target_entity_type_codeToevent_entity_type_code")
+  active_ind                                                  Boolean        @default(true)
+  create_user_id                                              String         @db.VarChar(32)
+  create_utc_timestamp                                        DateTime       @default(now()) @db.Timestamp(6)
+  update_user_id                                              String?        @db.VarChar(32)
+  update_utc_timestamp                                        DateTime?      @db.Timestamp(6)
+  event_event_actor_entity_type_codeToevent_entity_type_code  event[]        @relation("event_actor_entity_type_codeToevent_entity_type_code")
+  event_event_source_entity_type_codeToevent_entity_type_code event[]        @relation("event_source_entity_type_codeToevent_entity_type_code")
+  event_event_target_entity_type_codeToevent_entity_type_code event[]        @relation("event_target_entity_type_codeToevent_entity_type_code")
+  subscription                                                subscription[]
 
   @@schema("shared")
 }
@@ -1374,6 +1379,55 @@ model app_user_activity_xref_code {
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model app_user_activity_xref_h {
   h_app_user_activity_xref_guid String   @id(map: "pk_h_app_user_activity_xref") @default(dbgenerated("public.uuid_generate_v4()")) @db.Uuid
+  target_row_id                 String   @db.Uuid
+  operation_type                String   @db.Char(1)
+  operation_user_id             String   @default(dbgenerated("CURRENT_USER")) @db.VarChar(32)
+  operation_executed_at         DateTime @default(now()) @db.Timestamp(6)
+  data_after_executed_operation Json?
+
+  @@schema("shared")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model notification {
+  notification_guid    String    @id(map: "notification_pk") @default(dbgenerated("public.uuid_generate_v4()")) @db.Uuid
+  app_user_guid        String    @db.Uuid
+  event_guid           String    @db.Uuid
+  unread_ind           Boolean   @default(true)
+  saved_ind            Boolean   @default(false)
+  hidden_ind           Boolean   @default(false)
+  create_user_id       String    @db.VarChar(32)
+  create_utc_timestamp DateTime  @default(now()) @db.Timestamp(6)
+  update_user_id       String?   @db.VarChar(32)
+  update_utc_timestamp DateTime? @db.Timestamp(6)
+  app_user             app_user  @relation(fields: [app_user_guid], references: [app_user_guid], onDelete: NoAction, onUpdate: NoAction, map: "notification_app_user_fk")
+  event                event     @relation(fields: [event_guid], references: [event_guid], onDelete: NoAction, onUpdate: NoAction, map: "notification_event_fk")
+
+  @@unique([event_guid, app_user_guid], map: "notification_event_app_user_unique")
+  @@index([app_user_guid], map: "idx_notification_app_user_guid")
+  @@schema("shared")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model subscription {
+  subscription_guid       String                 @id(map: "subscription_pk") @default(dbgenerated("public.uuid_generate_v4()")) @db.Uuid
+  app_user_guid           String                 @db.Uuid
+  target_entity_type_code String                 @db.VarChar(16)
+  target_id               String                 @db.VarChar(64)
+  active_ind              Boolean                @default(true)
+  create_user_id          String                 @db.VarChar(32)
+  create_utc_timestamp    DateTime               @default(now()) @db.Timestamp(6)
+  update_user_id          String?                @db.VarChar(32)
+  update_utc_timestamp    DateTime?              @db.Timestamp(6)
+  app_user                app_user               @relation(fields: [app_user_guid], references: [app_user_guid], onDelete: NoAction, onUpdate: NoAction, map: "subscription_app_user_fk")
+  event_entity_type_code  event_entity_type_code @relation(fields: [target_entity_type_code], references: [event_entity_type_code], onDelete: NoAction, onUpdate: NoAction, map: "subscription_target_entity_type_code_fk")
+
+  @@schema("shared")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model subscription_h {
+  h_subscription_guid           String   @id(map: "pk_h_subscription") @default(dbgenerated("public.uuid_generate_v4()")) @db.Uuid
   target_row_id                 String   @db.Uuid
   operation_type                String   @db.Char(1)
   operation_user_id             String   @default(dbgenerated("CURRENT_USER")) @db.VarChar(32)
