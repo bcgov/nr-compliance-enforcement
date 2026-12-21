@@ -54,7 +54,7 @@ import { SharedPrismaService } from "src/prisma/shared/prisma.shared.service";
 import { PARTY_TYPES } from "src/common/party";
 import { randomUUID } from "node:crypto";
 import { PartyService, PreparedPartyIdentifiers } from "../../shared/party/party.service";
-import { Party, PartyCreateInput } from "../../shared/party/dto/party";
+import { ImageUpdate, Party, PartyCreateInput } from "../../shared/party/dto/party";
 import {
   mapInvestigationPartyToPartyUpdateInput,
   mapInvestigationPartyToPartyCreateInput,
@@ -695,6 +695,38 @@ export class InvestigationPartyService {
     const oldRoleLabel = await this._getRoleLabel(oldRole);
     const newRoleLabel = await this._getRoleLabel(newRole);
     this.partyService.publishRoleChangeEvent(partyReference, investigation.name, oldRoleLabel, newRoleLabel);
+  }
+
+  // Mirrors what a party save does for image changes: records history on the shared party and bumps its timestamp so
+  // other investigations are prompted to pull in the change. A party that isn't published yet has nowhere to record it.
+  async recordImageChanges(
+    investigationGuid: string,
+    partyIdentifier: string,
+    images: ImageUpdate[],
+  ): Promise<boolean> {
+    const investigation = await this.investigationService.findOne(investigationGuid);
+    const party = investigation.parties.find((p) => p.partyIdentifier === partyIdentifier && p.isActive);
+
+    if (!party) {
+      throw new Error("Party not found on this investigation.");
+    }
+
+    if (!party.partyReference) {
+      return true;
+    }
+
+    const sharedPartyUpdatedAt = await this.partyService.touch(party.partyReference);
+
+    // only a party that was already up to date takes the new timestamp, otherwise it would hide changes it hasn't pulled in
+    if (party.isUpToDate !== false) {
+      await withRlsTransaction(this.prisma, async (db) => {
+        await this.stampSharedPartyUpdate(db, partyIdentifier, sharedPartyUpdatedAt);
+      });
+    }
+
+    this.partyService.publishImageEvents(party.partyReference, images, `on investigation ${investigation.name}`);
+
+    return true;
   }
 
   // assigns placeholder names on a per investigation basis
