@@ -493,6 +493,7 @@ describe("investigation report data", () => {
       expect(unknownParty.contraventions[0].rows).toEqual([
         { label: "Contravention text", value: "Open seasons" },
         { label: "Date of contravention", value: "2026-06-01" },
+        { label: "Decision", value: "-" },
       ]);
     });
 

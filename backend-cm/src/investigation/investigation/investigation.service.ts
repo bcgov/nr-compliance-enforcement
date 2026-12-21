@@ -902,11 +902,13 @@ export class InvestigationService {
       Object.assign(contraventionFilter, await this._buildLegislationWhereClause(filters));
     }
 
-    if (filters?.decision) {
+    const decisionFilter = this._buildDecisionWhereClause(filters);
+
+    if (decisionFilter) {
       contraventionFilter.contravention_party_xref = {
         some: {
           active_ind: true,
-          enforcement_action: { some: { active_ind: true, enforcement_action_code: filters.decision } },
+          enforcement_action: { some: { active_ind: true, ...decisionFilter } },
         },
       };
     }
@@ -916,6 +918,21 @@ export class InvestigationService {
     }
 
     return where;
+  }
+
+  // A decision code matches that decision; otherwise "no enforcement action" matches any of its reasons
+  private _buildDecisionWhereClause(filters?: InvestigationFilters): any {
+    if (filters?.decision) {
+      return { enforcement_action_code: filters.decision };
+    }
+    if (filters?.noEnforcementAction) {
+      return {
+        enforcement_action_code_enforcement_action_enforcement_action_codeToenforcement_action_code: {
+          no_enforcement_action_ind: true,
+        },
+      };
+    }
+    return null;
   }
 
   private async _buildLegislationWhereClause(filters: InvestigationFilters): Promise<any> {

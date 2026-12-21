@@ -136,6 +136,11 @@ export const selectEnforcementActionsByAgency = (agencyCode: string) =>
       .map(({ enforcementActionCode: value, longDescription: label }) => ({ label, value }));
   });
 
+export const selectNoEnforcementActionCodes = createSelector([selectCodeTables], (codeTables) => {
+  const { "enforcement-action-type": items } = codeTables;
+  return new Set(items.filter((item) => item.noEnforcementActionIndicator).map((item) => item.enforcementActionCode));
+});
+
 export const selectTicketOutcomes = createSelector([selectCodeTables], (codeTables) => {
   const { "ticket-outcome-type": items } = codeTables;
   return items.map(({ ticketOutcomeCode: value, longDescription: label }) => ({ label, value }));

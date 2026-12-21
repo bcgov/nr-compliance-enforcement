@@ -162,6 +162,7 @@ model enforcement_action_code {
   create_utc_timestamp                                                                                                     DateTime                              @default(now()) @db.Timestamp(6)
   update_user_id                                                                                                           String?                               @db.VarChar(32)
   update_utc_timestamp                                                                                                     DateTime?                             @db.Timestamp(6)
+  no_enforcement_action_ind                                                                                                Boolean                               @default(false)
   enforcement_action_enforcement_action_enforcement_action_codeToenforcement_action_code                                   enforcement_action[]                  @relation("enforcement_action_enforcement_action_codeToenforcement_action_code")
   enforcement_action_code_agency_xref_enforcement_action_code_agency_xref_enforcement_action_codeToenforcement_action_code enforcement_action_code_agency_xref[] @relation("enforcement_action_code_agency_xref_enforcement_action_codeToenforcement_action_code")
 

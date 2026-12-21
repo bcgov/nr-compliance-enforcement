@@ -4,7 +4,7 @@ import { TaskResolver } from "./task.resolver";
 import { PrismaModuleInvestigation } from "../../prisma/investigation/prisma.investigation.module";
 import { UserModule } from "../../common/user.module";
 import { InvestigationService } from "../investigation/investigation.service";
-import { SharedPrismaService } from "src/prisma/shared/prisma.shared.service";
+import { PrismaModuleShared } from "src/prisma/shared/prisma.shared.module";
 import { PaginationUtility } from "src/common/pagination.utility";
 import { CaseFileService } from "src/shared/case_file/case_file.service";
 import { EventPublisherService } from "src/event_publisher/event_publisher.service";
@@ -14,16 +14,23 @@ import { AppUserActivityXrefModule } from "src/shared/app_user_activity_xref/app
 import { LegislationModule } from "src/shared/legislation/legislation.module";
 
 @Module({
-  imports: [PrismaModuleInvestigation, UserModule, CosGeoOrgUnitModule, AppUserActivityXrefModule, LegislationModule],
+  imports: [
+    PrismaModuleInvestigation,
+    PrismaModuleShared,
+    UserModule,
+    CosGeoOrgUnitModule,
+    AppUserActivityXrefModule,
+    LegislationModule,
+  ],
   providers: [
     TaskResolver,
     TaskService,
     InvestigationService,
-    SharedPrismaService,
     PaginationUtility,
     CaseFileService,
     EventPublisherService,
     CaseActivityService,
   ],
+  exports: [TaskService],
 })
 export class TaskModule {}

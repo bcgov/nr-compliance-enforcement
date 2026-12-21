@@ -1,6 +1,7 @@
 import { post } from "src/external_api/shared_data";
 import { buildAliases, getPartyName, ReportRow } from "src/external_api/party/party_data";
 import { buildPartyTitle, InvestigationReportParty } from "src/external_api/investigation/investigation_party_data";
+import { toDecisionLabel } from "src/external_api/investigation/decision_label";
 
 const PARTY_OF_INTEREST = "PTYOFINTRST";
 
@@ -71,6 +72,7 @@ export const contraventionCodeTableFields = `
   enforcementActionCodes {
     enforcementActionCode
     shortDescription
+    noEnforcementActionIndicator
   }
   ticketOutcomeCodes {
     ticketOutcomeCode
@@ -213,7 +215,7 @@ export const buildContraventionCodeMaps = (
   codeTables: Record<string, Array<Record<string, string>>>,
 ): ContraventionCodeMaps => ({
   enforcementActions: new Map(
-    codeTables.enforcementActionCodes.map((c) => [c.enforcementActionCode, c.shortDescription]),
+    codeTables.enforcementActionCodes.map((c) => [c.enforcementActionCode, toDecisionLabel(c)]),
   ),
   ticketOutcomes: new Map(codeTables.ticketOutcomeCodes.map((c) => [c.ticketOutcomeCode, c.shortDescription])),
   sanctionStatuses: new Map(codeTables.sanctionStatusCodes.map((c) => [c.sanctionStatusCode, c.shortDescription])),
@@ -268,7 +270,8 @@ const buildContraventionTable = (
       const decision = describe(codeMaps.enforcementActions, action.enforcementActionCode?.enforcementActionCode);
       const status = getDecisionStatus(action, codeMaps);
       return { label: "Decision", value: status ? `${decision} (${status})` : decision };
-    });
+    })
+    .filter((row) => row.value);
 
   const legislation = legislations.get(contravention.legislationIdentifierRef);
   return {
@@ -278,7 +281,7 @@ const buildContraventionTable = (
       // The contravention date is date-only; take the date part as-is so it never shifts with the time zone
       { label: "Date of contravention", value: contravention.date ? contravention.date.split("T")[0] : "" },
       { label: "Community", value: communityName(contravention.community) },
-      ...decisionRows,
+      ...(decisionRows.length ? decisionRows : [{ label: "Decision", value: "-" }]),
     ].filter((row) => row.value),
   };
 };
