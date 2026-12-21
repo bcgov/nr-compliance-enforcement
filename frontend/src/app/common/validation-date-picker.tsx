@@ -198,15 +198,26 @@ export const ValidationDatePicker: FC<ValidationDatePickerProps> = ({
     }
   };
 
+  // Finds this instance's input for the given time segment
+  const getTimeInput = (segment: TimeSegment): HTMLInputElement | null => {
+    const inputId = CSS.escape(`${id}-${segment}`);
+    const input = timeContainerRef.current?.querySelector(`#${inputId}`);
+    return input instanceof HTMLInputElement ? input : null;
+  };
+
   // Moves focus to the given time input, closing the other input's dropdown so the two don't overlap
   const focusTimeSegment = (segment: TimeSegment): HTMLInputElement | null => {
     const [leavingRef, enteringRef] =
       segment === "minute" ? [hourPickerRef, minutePickerRef] : [minutePickerRef, hourPickerRef];
     leavingRef.current?.setOpen(false);
     enteringRef.current?.setFocus();
-    const inputId = CSS.escape(`${id}-${segment}`);
-    const input = timeContainerRef.current?.querySelector(`#${inputId}`);
-    return input instanceof HTMLInputElement ? input : null;
+    return getTimeInput(segment);
+  };
+
+  // Selects a clicked segment's value so typing replaces it rather than inserting into it.
+  // Done on click rather than focus, since the mouseup after focusing would clear the selection.
+  const selectTimeSegment = (segment: TimeSegment) => {
+    getTimeInput(segment)?.select();
   };
 
   // Moves focus to the minute input once two valid hour digits are typed, so entry can continue uninterrupted.
@@ -310,6 +321,7 @@ export const ValidationDatePicker: FC<ValidationDatePickerProps> = ({
                 id={`${id}-hour`}
                 ref={hourPickerRef}
                 onKeyDown={handleHourKeyDown}
+                onInputClick={() => selectTimeSegment("hour")}
                 selected={hourSelected}
                 shouldCloseOnSelect={false}
                 onChange={(date, event) => {
@@ -337,6 +349,7 @@ export const ValidationDatePicker: FC<ValidationDatePickerProps> = ({
                 id={`${id}-minute`}
                 ref={minutePickerRef}
                 onKeyDown={handleMinuteKeyDown}
+                onInputClick={() => selectTimeSegment("minute")}
                 selected={minuteSelected}
                 onChange={(date) => {
                   updateTimeSegment("minute", date ? getSegmentFromPickerDate(date, "minute") : "");
