@@ -78,6 +78,9 @@ import { wildlife_management_unit_code as _wildlife_management_unit_code } from 
 import { app_user_activity_xref as _app_user_activity_xref } from "./app_user_activity_xref";
 import { app_user_activity_xref_code as _app_user_activity_xref_code } from "./app_user_activity_xref_code";
 import { app_user_activity_xref_h as _app_user_activity_xref_h } from "./app_user_activity_xref_h";
+import { notification as _notification } from "./notification";
+import { subscription as _subscription } from "./subscription";
+import { subscription_h as _subscription_h } from "./subscription_h";
 
 export namespace PrismaModel {
   export class agency_code extends _agency_code {}
@@ -160,6 +163,9 @@ export namespace PrismaModel {
   export class app_user_activity_xref extends _app_user_activity_xref {}
   export class app_user_activity_xref_code extends _app_user_activity_xref_code {}
   export class app_user_activity_xref_h extends _app_user_activity_xref_h {}
+  export class notification extends _notification {}
+  export class subscription extends _subscription {}
+  export class subscription_h extends _subscription_h {}
 
   export const extraModels = [
     agency_code,
@@ -242,5 +248,8 @@ export namespace PrismaModel {
     app_user_activity_xref,
     app_user_activity_xref_code,
     app_user_activity_xref_h,
+    notification,
+    subscription,
+    subscription_h,
   ];
 }

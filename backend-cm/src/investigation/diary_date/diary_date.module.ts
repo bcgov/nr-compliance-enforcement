@@ -6,7 +6,6 @@ import { PrismaModuleShared } from "../../prisma/shared/prisma.shared.module";
 import { AutomapperModule } from "@automapper/nestjs";
 import { UserModule } from "src/common/user.module";
 import { InvestigationService } from "../investigation/investigation.service";
-import { TaskService } from "../task/task.service";
 import { CaseActivityService } from "src/shared/case_activity/case_activity.service";
 import { EventPublisherService } from "src/event_publisher/event_publisher.service";
 import { CaseFileService } from "src/shared/case_file/case_file.service";
@@ -14,6 +13,8 @@ import { PaginationUtility } from "src/common/pagination.utility";
 import { CosGeoOrgUnitModule } from "src/shared/cos_geo_org_unit/cos_geo_org_unit.module";
 import { AppUserActivityXrefModule } from "src/shared/app_user_activity_xref/app_user_activity_xref.module";
 import { LegislationModule } from "src/shared/legislation/legislation.module";
+import { SubscriptionModule } from "src/shared/subscription/subscription.module";
+import { TaskModule } from "src/investigation/task/task.module";
 
 @Module({
   imports: [
@@ -24,11 +25,12 @@ import { LegislationModule } from "src/shared/legislation/legislation.module";
     CosGeoOrgUnitModule,
     AppUserActivityXrefModule,
     LegislationModule,
+    SubscriptionModule,
+    TaskModule,
   ],
   providers: [
     DiaryDateResolver,
     DiaryDateService,
-    TaskService,
     InvestigationService,
     PaginationUtility,
     CaseFileService,

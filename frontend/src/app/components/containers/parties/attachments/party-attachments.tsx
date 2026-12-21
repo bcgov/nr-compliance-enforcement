@@ -7,7 +7,7 @@ import {
   handleDeleteAttachments,
   handlePersistAttachments,
 } from "@common/attachment-utils";
-import { uploadAttachmentsWithProgress } from "@common/attachment-upload-helper";
+import { uploadAttachmentsWithProgress, uploadToSharedParty } from "@common/attachment-upload-helper";
 import { DismissToast, ToggleError, ToggleInformation } from "@/app/common/toast";
 import { Id } from "react-toastify";
 import { useAppDispatch } from "@hooks/hooks";
@@ -226,28 +226,6 @@ export const PartyAttachments: FC<PartyAttachmentsProps> = ({
     await deleteSharedCopies(deleted);
   };
 
-  // Attachments live only in COMS, so a copy is uploaded against the shared party as well. This
-  // sits outside the party save — a failure here leaves the investigation attachment intact and
-  // is reported separately.
-  const uploadToSharedParty = async (files: File[], toastId: Id) => {
-    if (!sharedPartyId) return;
-
-    const failedSharedFiles = await uploadAttachmentsWithProgress({
-      dispatch,
-      files,
-      identifier: sharedPartyId,
-      subIdentifier: undefined,
-      attachmentType: AttachmentEnum.PARTY_ATTACHMENT,
-      toastId,
-    });
-
-    if (failedSharedFiles.length > 0) {
-      ToggleError(
-        `Saved to the investigation, but could not sync to the shared party: ${failedSharedFiles.join(", ")}`,
-      );
-    }
-  };
-
   const persistUploads = async (files: File[], toastId: Id) => {
     await uploadAttachmentsWithProgress({
       dispatch,
@@ -258,7 +236,7 @@ export const PartyAttachments: FC<PartyAttachmentsProps> = ({
       toastId,
     });
 
-    await uploadToSharedParty(files, toastId);
+    await uploadToSharedParty({ dispatch, files, sharedPartyGuid: sharedPartyId, toastId });
 
     setAttachmentsToAdd(null);
     setAttachmentsToEdit(null);

@@ -7,6 +7,7 @@ import { UserService } from "../../common/user.service";
 import { diary_date } from "../../../prisma/investigation/generated/diary_date";
 import { withRlsTransaction } from "../../pg-session-extension/with-rls-transaction";
 import { InvestigationService } from "../investigation/investigation.service";
+import { TaskService } from "src/investigation/task/task.service";
 
 @Injectable()
 export class DiaryDateService {
@@ -15,6 +16,7 @@ export class DiaryDateService {
     @InjectMapper() private readonly mapper: Mapper,
     private readonly user: UserService,
     private readonly investigationService: InvestigationService,
+    private readonly taskService: TaskService,
   ) {}
 
   private readonly logger = new Logger(DiaryDateService.name);
@@ -124,7 +126,11 @@ export class DiaryDateService {
     try {
       const mappedResult = this.mapper.map<diary_date, DiaryDate>(result as diary_date, "diary_date", "DiaryDate");
 
-      await this.investigationService.updateInvestigationTimestamp(input.investigationGuid);
+      if (mappedResult.taskGuid) {
+        await this.taskService.updateTaskTimestamp(mappedResult.taskGuid);
+      } else {
+        await this.investigationService.updateInvestigationTimestamp(input.investigationGuid);
+      }
 
       return mappedResult;
     } catch (error) {
@@ -155,7 +161,11 @@ export class DiaryDateService {
         });
       });
 
-      await this.investigationService.updateInvestigationTimestamp(diaryDate.investigation_guid);
+      if (diaryDate.task_guid) {
+        await this.taskService.updateTaskTimestamp(diaryDate.task_guid);
+      } else {
+        await this.investigationService.updateInvestigationTimestamp(diaryDate.investigation_guid);
+      }
 
       return true;
     } catch (error) {

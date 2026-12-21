@@ -212,4 +212,22 @@ export class TaskService {
       throw error;
     }
   }
+
+  async updateTaskTimestamp(taskGuid: string): Promise<void> {
+    try {
+      const task = await this.prisma.task.update({
+        where: { task_guid: taskGuid },
+        data: {
+          update_utc_timestamp: new Date(),
+          update_user_id: this.user.getIdirUsername(),
+        },
+      });
+
+      // Changes made within a task also update the parent investigation's timestamp
+      await this.investigationService.updateInvestigationTimestamp(task.investigation_guid);
+    } catch (error) {
+      this.logger.error(`Error updating task timestamp for task with guid ${taskGuid}:`, error);
+      throw error;
+    }
+  }
 }

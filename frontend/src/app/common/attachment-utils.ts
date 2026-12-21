@@ -181,6 +181,7 @@ export async function handlePersistAttachments({
           extendedMeta,
           onUploadProgress,
           throwOnError,
+          isSilent,
         }),
       ),
     );

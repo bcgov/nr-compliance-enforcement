@@ -56,4 +56,20 @@ export class TaskResolver {
     validateActivityAccess(task.investigationIdentifier);
     return await this.taskService.update(taskInput);
   }
+
+  @Mutation("updateTaskTimestamp")
+  @Roles(coreRoles)
+  async updateTimestamp(@Args("taskId") taskIdentifier: string) {
+    const task = await this.taskService.findOne(taskIdentifier);
+    validateActivityAccess(task.investigationIdentifier);
+    try {
+      await this.taskService.updateTaskTimestamp(taskIdentifier);
+      return await this.taskService.findOne(taskIdentifier);
+    } catch (error) {
+      this.logger.error("Update task timestamp error:", error);
+      throw new GraphQLError("Error updating task timestamp", {
+        extensions: { code: "INTERNAL_SERVER_ERROR" },
+      });
+    }
+  }
 }

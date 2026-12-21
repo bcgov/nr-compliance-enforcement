@@ -56,6 +56,7 @@ import { PartyTypeCodeModule } from "./shared/party_type_code/party_type_code.mo
 import { PartyExternalIdCodeModule } from "./shared/party_external_id_code/party_external_id_code.module";
 import { CaseActivityModule } from "src/shared/case_activity/case_activity.module";
 import { EventModule } from "./shared/event/event.module";
+import { NotificationModule } from "./shared/notification/notification.module";
 import { EventPublisherModule } from "./event_publisher/event_publisher.module";
 import { InvestigationPartyModule } from "./investigation/investigation_party/investigation_party.module";
 import { OfficeModule } from "./shared/office/office.module";
@@ -158,6 +159,7 @@ import { IcbcImportModule } from "src/investigation/icbc_import/icbc_import.modu
     PartyExternalIdCodeModule,
     CaseActivityModule,
     EventModule,
+    NotificationModule,
     EventPublisherModule,
     InvestigationPartyModule,
     OfficeModule,
