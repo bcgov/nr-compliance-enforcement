@@ -285,6 +285,10 @@ export const ComplaintDetailsEdit: FC = () => {
   const [complaintAttachmentCount, setComplaintAttachmentCount] = useState<number>(0);
   const [attachmentRefreshKey, setAttachmentRefreshKey] = useState<number>(0);
   const [mapElements, setMapElements] = useState<MapElement[]>([]);
+  const communityName = useMemo(
+    () => areaCodes.find((option) => option.value === complaintUpdate?.organization?.area)?.label,
+    [areaCodes, complaintUpdate?.organization?.area],
+  );
 
   const handleSlideCountChange = useCallback(
     (count: number) => {
@@ -1293,6 +1297,7 @@ export const ComplaintDetailsEdit: FC = () => {
                 utmZones={bcUtmZoneNumbers.map((zone: string) => {
                   return { value: zone, label: zone } as Option;
                 })}
+                communityName={communityName}
                 initXCoordinate={longitude}
                 initYCoordinate={latitude}
                 syncCoordinates={syncCoordinates}

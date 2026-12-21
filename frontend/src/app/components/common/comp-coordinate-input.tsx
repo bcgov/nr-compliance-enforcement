@@ -23,6 +23,7 @@ type Props = {
   sourceXCoordinate?: string;
   sourceYCoordinate?: string;
   equipmentType?: string;
+  communityName?: string | null;
   onDirtyChange?: (index: number, isDirty: boolean) => void;
 };
 
@@ -45,6 +46,7 @@ export const CompCoordinateInput: FC<Props> = ({
   enableCopyCoordinates,
   validationRequired,
   equipmentType,
+  communityName,
 }) => {
   const dispatch = useAppDispatch();
   const [coordinateType, setCoordinateType] = useState(COORDINATE_TYPES.LatLong);
@@ -416,6 +418,7 @@ export const CompCoordinateInput: FC<Props> = ({
           syncCoordinates: syncCoordinates,
           equipmentCoords: xCoordinate && yCoordinate ? [yCoordinate, xCoordinate] : null,
           equipmentType: equipmentType,
+          communityName: communityName,
         },
       }),
     );
