@@ -893,10 +893,7 @@ export type CreateUpdateExhibitInput = {
   propertyTagNumber?: InputMaybe<Scalars["String"]["input"]>;
   propertyType?: InputMaybe<Scalars["String"]["input"]>;
   quantity?: InputMaybe<Scalars["Int"]["input"]>;
-  seizedFromAddress?: InputMaybe<Scalars["String"]["input"]>;
-  seizedFromFirstName?: InputMaybe<Scalars["String"]["input"]>;
-  seizedFromLastName?: InputMaybe<Scalars["String"]["input"]>;
-  seizedFromPhoneNumber?: InputMaybe<Scalars["String"]["input"]>;
+  seizedFromPartyGuid?: InputMaybe<Scalars["String"]["input"]>;
   taskGuid?: InputMaybe<Scalars["String"]["input"]>;
 };
 
@@ -1275,6 +1272,7 @@ export type Exhibit = {
   seizedFromAddress?: Maybe<Scalars["String"]["output"]>;
   seizedFromFirstName?: Maybe<Scalars["String"]["output"]>;
   seizedFromLastName?: Maybe<Scalars["String"]["output"]>;
+  seizedFromParty?: Maybe<InvestigationParty>;
   seizedFromPhoneNumber?: Maybe<Scalars["String"]["output"]>;
   taskGuid: Scalars["String"]["output"];
   updatedDate?: Maybe<Scalars["DateTime"]["output"]>;
@@ -1895,6 +1893,7 @@ export type Mutation = {
   deletePrevention: ComplaintOutcome;
   deleteWildlife: ComplaintOutcome;
   editPartyRoleInInvestigation: Investigation;
+  recordInvestigationPartyImageChanges: Scalars["Boolean"]["output"];
   removeCaseActivity: CaseActivity;
   removeCollaboratorFromInvestigation: Investigation;
   removeContravention: Investigation;
@@ -2136,6 +2135,12 @@ export type MutationeditPartyRoleInInvestigationArgs = {
   partyIdentifier: Scalars["String"]["input"];
 };
 
+export type MutationrecordInvestigationPartyImageChangesArgs = {
+  images: Array<ImageUpdateInput>;
+  investigationGuid: Scalars["String"]["input"];
+  partyIdentifier: Scalars["String"]["input"];
+};
+
 export type MutationremoveCaseActivityArgs = {
   input: CaseActivityRemoveInput;
 };
@@ -2322,11 +2327,9 @@ export type MutationupdateTaskArgs = {
   input: CreateUpdateTaskInput;
 };
 
-
 export type MutationupdateTaskTimestampArgs = {
-  taskId: Scalars['String']['input'];
+  taskId: Scalars["String"]["input"];
 };
-
 
 export type MutationupdateWildlifeArgs = {
   input: UpdateWildlifeInput;

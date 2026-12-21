@@ -9,6 +9,7 @@ import { Button } from "react-bootstrap";
 import { useQuery } from "@tanstack/react-query";
 import { gql } from "graphql-request";
 import { fetchAttachmentsWithMetadata } from "@common/attachment-utils";
+import { fetchAllExhibits } from "@common/investigation-export-utils";
 import { StatusChangeAdvisoryDetail } from "@/app/components/common/change-status-modal";
 import { useGraphQLMutation } from "@/app/graphql/hooks/useGraphQLMutation";
 import { ToggleError, ToggleSuccess } from "@/app/common/toast";
@@ -99,16 +100,35 @@ export const InvestigationParties: FC<InvestigationPartiesProps> = ({ investigat
     return counts;
   }, [attachments]);
 
+  const { data: exhibits, isLoading: isLoadingExhibits } = useQuery({
+    queryKey: ["investigation-exhibit-parties", investigationGuid],
+    queryFn: () => fetchAllExhibits({ investigationGuid }),
+    staleTime: 0,
+    enabled: !isReadOnly,
+  });
+
+  const exhibitCountByParty = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const exhibit of exhibits ?? []) {
+      const partyIdentifier = exhibit.seizedFromParty?.partyIdentifier;
+      if (partyIdentifier) {
+        counts.set(partyIdentifier, (counts.get(partyIdentifier) ?? 0) + 1);
+      }
+    }
+    return counts;
+  }, [exhibits]);
+
   const getRemoveBlockedReasons = useCallback(
     (partyIdentifier: string, partyName: string): StatusChangeAdvisoryDetail[] => {
       // Prevent accidental removal in case coms request times out
-      if (isLoadingAttachments) {
+      if (isLoadingAttachments || isLoadingExhibits) {
         return [{ id: "checking", content: <>Still checking whether {partyName} can be removed.</> }];
       }
 
       const reasons: StatusChangeAdvisoryDetail[] = [];
       const contraventionCount = contraventionCountByParty.get(partyIdentifier) ?? 0;
       const attachmentCount = attachmentCountByParty.get(partyIdentifier) ?? 0;
+      const exhibitCount = exhibitCountByParty.get(partyIdentifier) ?? 0;
 
       if (contraventionCount > 0) {
         reasons.push({
@@ -118,6 +138,20 @@ export const InvestigationParties: FC<InvestigationPartiesProps> = ({ investigat
               This party is associated with{" "}
               <strong>
                 {contraventionCount} {contraventionCount === 1 ? "contravention" : "contraventions"}
+              </strong>
+            </>
+          ),
+        });
+      }
+
+      if (exhibitCount > 0) {
+        reasons.push({
+          id: "exhibits",
+          content: (
+            <>
+              This party is linked to{" "}
+              <strong>
+                {exhibitCount} {exhibitCount === 1 ? "exhibit" : "exhibits"}
               </strong>
             </>
           ),
@@ -140,7 +174,7 @@ export const InvestigationParties: FC<InvestigationPartiesProps> = ({ investigat
 
       return reasons;
     },
-    [isLoadingAttachments, contraventionCountByParty, attachmentCountByParty],
+    [isLoadingAttachments, isLoadingExhibits, contraventionCountByParty, attachmentCountByParty, exhibitCountByParty],
   );
 
   const handleRemoveParty = useCallback(

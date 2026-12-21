@@ -763,7 +763,7 @@ export class InvestigationPartyService {
   }
 
   /**
-   * Blocks removal when the party is associated with any active contravention or other future linked records.
+   * Blocks removal when the party is associated with any active contravention or exhibit.
    * Checked to prevent orphan records.
    */
   private async _assertRemovalAllowed(partyIdentifier: string): Promise<void> {
@@ -778,6 +778,16 @@ export class InvestigationPartyService {
     if (contraventionCount > 0) {
       throw new BadRequestException(
         "This party cannot be removed while they are associated with a contravention. Remove the party from all contraventions before removing them from the investigation.",
+      );
+    }
+
+    const exhibitCount = await this.prisma.exhibit.count({
+      where: { investigation_party_guid: partyIdentifier, active_ind: true },
+    });
+
+    if (exhibitCount > 0) {
+      throw new BadRequestException(
+        "This party cannot be removed while they are associated with an exhibit. Change the party on all exhibits before removing them from the investigation.",
       );
     }
   }
@@ -867,6 +877,15 @@ export class InvestigationPartyService {
 
         // update contraventions to the replacement party
         await db.contravention_party_xref.updateMany({
+          where: { investigation_party_guid: partyIdentifier, active_ind: true },
+          data: {
+            investigation_party_guid: newPartyGuid,
+            update_user_id: this.user.getIdirUsername(),
+            update_utc_timestamp: new Date(),
+          },
+        });
+
+        await db.exhibit.updateMany({
           where: { investigation_party_guid: partyIdentifier, active_ind: true },
           data: {
             investigation_party_guid: newPartyGuid,

@@ -12,6 +12,7 @@ SELECT
   "source"."Task Category" AS "Task Category",
   "source"."Exhibit Number" AS "Exhibit Number",
   "source"."Property Type" AS "Property Type",
+  "source"."Party" AS "Party",
   "source"."First Name" AS "First Name",
   "source"."Last Name" AS "Last Name",
   "source"."Address" AS "Address",
@@ -44,12 +45,32 @@ FROM
         when 'F' then 'Found'
         else exh.property_type
       end as "Property Type",
-      exh.seized_from_first_name as "First Name",
-      exh.seized_from_last_name as "Last Name",
-      exh.seized_from_address as "Address",
+      -- exhibits recorded before they were linked to a party only have the seized from details that were typed in
+      coalesce(
+        nullif(
+          concat_ws(
+            ', ',
+            upper(nullif(trim(sfr.last_name), '')),
+            nullif(
+              concat_ws(
+                ' ',
+                nullif(trim(sfr.first_name), ''),
+                nullif(trim(ipe.middle_names), '')
+              ),
+              ''
+            )
+          ),
+          ''
+        ),
+        ibu.name,
+        ipa.placeholder_name || coalesce(' ' || ipa.placeholder_number, '')
+      ) as "Party",
+      sfr.first_name as "First Name",
+      sfr.last_name as "Last Name",
+      sfr.address as "Address",
       case
-        when exh.seized_from_phone_number ~ '^[+]1[0-9]{10}$' then '(' || substr(exh.seized_from_phone_number, 3, 3) || ') ' || substr(exh.seized_from_phone_number, 6, 3) || '-' || substr(exh.seized_from_phone_number, 9, 4)
-        else exh.seized_from_phone_number
+        when sfr.phone_number ~ '^[+]1[0-9]{10}$' then '(' || substr(sfr.phone_number, 3, 3) || ') ' || substr(sfr.phone_number, 6, 3) || '-' || substr(sfr.phone_number, 9, 4)
+        else sfr.phone_number
       end as "Phone Number",
       exh.description_text as "Item Description",
       exh.quantity_amount as "Quantity",
@@ -79,6 +100,62 @@ FROM
       and asg.active_ind = true
       left join shared.app_user per on per.app_user_guid = asg.app_user_guid
       left join shared.app_user col on col.app_user_guid = exh.collected_by_app_user_guid_ref
+      left join investigation.investigation_party ipa on ipa.investigation_party_guid = exh.investigation_party_guid
+      left join investigation.investigation_person ipe on ipe.investigation_party_guid = ipa.investigation_party_guid
+      and ipe.active_ind = true
+      left join investigation.investigation_business ibu on ibu.investigation_party_guid = ipa.investigation_party_guid
+      and ibu.active_ind = true
+      -- a party can have several addresses and phone numbers, so only the primary one is used
+      left join lateral (
+        select
+          adr.investigation_address_guid,
+          concat_ws(
+            ', ',
+            nullif(trim(adr.address), ''),
+            nullif(trim(adr.city), ''),
+            csc.short_description,
+            nullif(trim(adr.postal_code), ''),
+            adr.country_code_ref
+          ) as full_address
+        from
+          investigation.investigation_address adr
+          left join shared.country_subdivision_code csc on csc.country_subdivision_code = adr.country_subdivision_code_ref
+        where
+          adr.investigation_party_guid = ipa.investigation_party_guid
+          and adr.active_ind = true
+        order by
+          adr.is_primary desc,
+          adr.create_utc_timestamp asc
+        limit
+          1
+      ) iad on true
+      left join lateral (
+        select
+          icm.contact_value
+        from
+          investigation.investigation_contact_method icm
+        where
+          (
+            icm.investigation_party_guid = ipa.investigation_party_guid
+            or icm.investigation_address_guid = iad.investigation_address_guid
+          )
+          and icm.contact_method_type_code_ref = 'PHONE'
+          and icm.active_ind = true
+        order by
+          -- the party's own number is used ahead of the number for its address
+          (icm.investigation_party_guid is not null) desc,
+          icm.is_primary desc,
+          icm.create_utc_timestamp asc
+        limit
+          1
+      ) iph on true
+      cross join lateral (
+        select
+          case when ipa.investigation_party_guid is null then exh.seized_from_first_name else ipe.first_name end as first_name,
+          case when ipa.investigation_party_guid is null then exh.seized_from_last_name else ipe.last_name end as last_name,
+          case when ipa.investigation_party_guid is null then exh.seized_from_address else nullif(iad.full_address, '') end as address,
+          case when ipa.investigation_party_guid is null then exh.seized_from_phone_number else iph.contact_value end as phone_number
+      ) sfr
     where
       exh.active_ind = true
       and inv.owned_by_agency_ref = 'COS'

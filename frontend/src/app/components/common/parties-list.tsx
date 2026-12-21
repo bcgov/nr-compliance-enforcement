@@ -15,13 +15,12 @@ import { selectCodeTable } from "@store/reducers/code-table";
 import { CODE_TABLE_TYPES } from "@/app/constants/code-table-types";
 import { CaseActivities } from "@/app/constants/case-activities";
 import { ContactMethods } from "@/app/constants/contact-methods";
+import { comparePartyRoles } from "@/app/constants/party-roles";
 import { BusinessIdentifiers } from "@/app/constants/business-identifiers";
 import { formatPhoneNumber } from "react-phone-number-input";
 import { isYoungPerson, joinWithAnd, toSentenceCase, toPlural } from "@/app/common/methods";
 import { getBusinessIdentifier, getPartyMissingFields, getPartyName } from "@/app/common/party-name";
 import { PartyBadges } from "@/app/components/containers/parties/party-badges";
-
-const PARTY_ROLE_DISPLAY_ORDER = ["PTYOFINTRST", "ASSCTE", "CMPLNNT", "WITNESS", "EXTRNLOFFCR", "OTHER"];
 
 // Can we genercize this in the future?
 interface Props {
@@ -282,11 +281,7 @@ const PartiesList: React.FC<Props> = ({
       {} as Record<string, typeof parties>,
     );
 
-    const sortedRoles = Object.keys(grouped).sort((a, b) => {
-      const orderA = PARTY_ROLE_DISPLAY_ORDER.indexOf(a);
-      const orderB = PARTY_ROLE_DISPLAY_ORDER.indexOf(b);
-      return (orderA === -1 ? 999 : orderA) - (orderB === -1 ? 999 : orderB);
-    });
+    const sortedRoles = Object.keys(grouped).sort(comparePartyRoles);
 
     return (
       <div className="party-list mb-3">

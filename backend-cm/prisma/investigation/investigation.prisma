@@ -200,32 +200,35 @@ model enforcement_action_h {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model exhibit {
-  exhibit_guid                   String        @id @default(dbgenerated("public.uuid_generate_v4()")) @db.Uuid
-  task_guid                      String        @db.Uuid
-  investigation_guid             String        @db.Uuid
+  exhibit_guid                   String               @id @default(dbgenerated("public.uuid_generate_v4()")) @db.Uuid
+  task_guid                      String               @db.Uuid
+  investigation_guid             String               @db.Uuid
   exhibit_number                 Int
-  exhibit_display_number         String        @db.VarChar(64)
-  property_type                  String        @db.Char(1)
+  exhibit_display_number         String               @db.VarChar(64)
+  property_type                  String               @db.Char(1)
   description_text               String
   quantity_amount                Int?
-  seized_from_first_name         String?       @db.VarChar(128)
-  seized_from_last_name          String?       @db.VarChar(128)
-  seized_from_address            String?       @db.VarChar(256)
-  seized_from_phone_number       String?       @db.VarChar(16)
-  collected_by_app_user_guid_ref String        @db.Uuid
+  seized_from_first_name         String?              @db.VarChar(128)
+  seized_from_last_name          String?              @db.VarChar(128)
+  seized_from_address            String?              @db.VarChar(256)
+  seized_from_phone_number       String?              @db.VarChar(16)
+  collected_by_app_user_guid_ref String               @db.Uuid
   location_of_intake_text        String?
-  property_tag_number            String        @db.VarChar(64)
-  active_ind                     Boolean       @default(true)
-  create_user_id                 String        @db.VarChar(32)
-  create_utc_timestamp           DateTime      @default(now()) @db.Timestamp(6)
-  update_user_id                 String?       @db.VarChar(32)
-  update_utc_timestamp           DateTime?     @db.Timestamp(6)
-  collected_utc_date             DateTime      @db.Date
-  collected_utc_time             DateTime?     @db.Time(6)
-  investigation                  investigation @relation(fields: [investigation_guid], references: [investigation_guid], onDelete: NoAction, onUpdate: NoAction, map: "fk_exhibit__investigation")
-  task                           task          @relation(fields: [task_guid], references: [task_guid], onDelete: NoAction, onUpdate: NoAction, map: "fk_exhibit__task")
+  property_tag_number            String               @db.VarChar(64)
+  active_ind                     Boolean              @default(true)
+  create_user_id                 String               @db.VarChar(32)
+  create_utc_timestamp           DateTime             @default(now()) @db.Timestamp(6)
+  update_user_id                 String?              @db.VarChar(32)
+  update_utc_timestamp           DateTime?            @db.Timestamp(6)
+  collected_utc_date             DateTime             @db.Date
+  collected_utc_time             DateTime?            @db.Time(6)
+  investigation_party_guid       String?              @db.Uuid
+  investigation                  investigation        @relation(fields: [investigation_guid], references: [investigation_guid], onDelete: NoAction, onUpdate: NoAction, map: "fk_exhibit__investigation")
+  investigation_party            investigation_party? @relation(fields: [investigation_party_guid], references: [investigation_party_guid], onDelete: NoAction, onUpdate: NoAction, map: "fk_exhibit__investigation_party")
+  task                           task                 @relation(fields: [task_guid], references: [task_guid], onDelete: NoAction, onUpdate: NoAction, map: "fk_exhibit__task")
 
   @@unique([task_guid, exhibit_number], map: "uq_exhibit_number_per_task")
+  @@index([investigation_party_guid], map: "idx_exhibit__investigation_party_guid")
   @@schema("investigation")
 }
 
@@ -645,6 +648,7 @@ model investigation_party {
   placeholder_number                 Int?
   party_update_utc_timestamp_ref     DateTime?                            @db.Timestamp(6)
   contravention_party_xref           contravention_party_xref[]
+  exhibit                            exhibit[]
   investigation_address              investigation_address[]
   investigation_alias                investigation_alias[]
   investigation_attachment_reference investigation_attachment_reference[]

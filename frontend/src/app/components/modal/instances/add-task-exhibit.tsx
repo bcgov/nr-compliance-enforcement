@@ -11,38 +11,32 @@ import { ToggleError, ToggleSuccess } from "@/app/common/toast";
 import { ValidationDatePicker } from "@/app/common/validation-date-picker";
 import { selectOfficers, selectOfficerListByAgencyCode, toOfficerOption } from "@/app/store/reducers/officer";
 import { useFormDirtyState } from "@/app/hooks/use-unsaved-changes-warning";
-import { CreateUpdateExhibitInput, Exhibit } from "@/generated/graphql";
+import { CreateUpdateExhibitInput, Exhibit, Investigation, InvestigationParty } from "@/generated/graphql";
 import { getUserAgency } from "@/app/service/user-service";
+import { useGraphQLQuery } from "@/app/graphql/hooks";
 import { useGraphQLMutation } from "@/app/graphql/hooks/useGraphQLMutation";
+import { GET_INVESTIGATION } from "@/app/components/containers/investigations/details/investigation-details";
+import { selectCodeTable } from "@/app/store/reducers/code-table";
+import { CODE_TABLE_TYPES } from "@/app/constants/code-table-types";
+import { buildPartyOptionsByRole } from "@/app/common/party-options";
+import { getSeizedFrom } from "@/app/common/exhibit-party";
+import { formatPhoneNumber } from "react-phone-number-input";
 import {
   CREATE_EXHIBIT,
   DELETE_EXHIBIT,
   UPDATE_EXHIBIT,
 } from "@/app/components/containers/investigations/details/investigation-task/detail/exhibit/task-exhibits";
 import { PROPERTY_TYPE_OPTIONS, PropertyTypeEnum } from "@/app/types/app/investigation/exhibits";
-import { ValidationPhoneInput } from "@/app/common/validation-phone-input";
 import { formatDateObjectAsString, parseUTCDateToLocal } from "@/app/common/date-utils";
 import { ModalFooter } from "@/app/components/modal/modal-footer";
 
 type ExhibitValidatorApi = { form: { getFieldValue: (field: string) => unknown } };
 
-// Seized-from fields are only required when the property type is Seized.
+// The party is only required when the property type is Seized.
 const requiredWhenSeized =
   (message: string) =>
   ({ value, fieldApi }: { value: string; fieldApi: ExhibitValidatorApi }) =>
     fieldApi.form.getFieldValue("propertyType") === PropertyTypeEnum.SEIZED && !value?.trim() ? message : undefined;
-
-// Seized-from phone must be a complete 10-digit number when the property type is Seized.
-const phoneRequiredWhenSeized =
-  (message: string) =>
-  ({ value, fieldApi }: { value: string; fieldApi: ExhibitValidatorApi }) => {
-    if (fieldApi.form.getFieldValue("propertyType") !== PropertyTypeEnum.SEIZED) {
-      return undefined;
-    }
-    const digits = (value ?? "").replace(/\D/g, "");
-    const national = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
-    return national.length === 10 ? undefined : message;
-  };
 
 type AddEditTaskExhibitModalProps = {
   close: () => void;
@@ -72,6 +66,31 @@ export const AddEditTaskExhibitModal: FC<AddEditTaskExhibitModalProps> = ({ clos
     exhibit?: Exhibit;
     onDirtyChange?: any;
   } = modalData;
+
+  // Shares its cache with the investigation pages
+  const { data: investigationData } = useGraphQLQuery<{ getInvestigation: Investigation }>(GET_INVESTIGATION, {
+    queryKey: ["getInvestigation", investigationIdentifier],
+    variables: { investigationGuid: investigationIdentifier },
+    enabled: !!investigationIdentifier,
+  });
+  const partyRoles = useAppSelector(selectCodeTable(CODE_TABLE_TYPES.PARTY_ASSOCIATION_ROLE));
+  const partyOptions = useMemo(
+    () =>
+      buildPartyOptionsByRole(
+        (investigationData?.getInvestigation?.parties ?? []).filter(Boolean) as InvestigationParty[],
+        partyRoles,
+      ),
+    [investigationData, partyRoles],
+  );
+  const hasNoParties = !!investigationData && partyOptions.length === 0;
+
+  // Details typed in before exhibits were linked to parties, shown so the matching party can be selected
+  const previousSeizedFrom = exhibit && !exhibit.seizedFromParty ? getSeizedFrom(exhibit) : undefined;
+  const unlinkedSeizedFrom =
+    previousSeizedFrom &&
+    [previousSeizedFrom.name, previousSeizedFrom.address, formatPhoneNumber(previousSeizedFrom.phoneNumber)]
+      .filter(Boolean)
+      .join("; ");
 
   // Existing officer on the exhibit being edited (if any)
   const existingOfficer = exhibit?.collectedAppUserGuidRef
@@ -143,10 +162,7 @@ export const AddEditTaskExhibitModal: FC<AddEditTaskExhibitModalProps> = ({ clos
   const form = useForm({
     defaultValues: {
       propertyType: exhibit?.propertyType ?? "",
-      seizedFromFirstName: exhibit?.seizedFromFirstName ?? "",
-      seizedFromLastName: exhibit?.seizedFromLastName ?? "",
-      seizedFromAddress: exhibit?.seizedFromAddress ?? "",
-      seizedFromPhoneNumber: exhibit?.seizedFromPhoneNumber ?? "",
+      seizedFromPartyGuid: exhibit?.seizedFromParty?.partyIdentifier ?? "",
       description: exhibit?.description ?? "",
       quantity: exhibit?.quantity ?? 1,
       dateCollected: initialIntakeDateTime ?? null,
@@ -207,10 +223,7 @@ export const AddEditTaskExhibitModal: FC<AddEditTaskExhibitModalProps> = ({ clos
       propertyType: value.propertyType,
       description: value.description,
       quantity: value.quantity ?? null,
-      seizedFromFirstName: isSeized ? value.seizedFromFirstName : null,
-      seizedFromLastName: isSeized ? value.seizedFromLastName : null,
-      seizedFromAddress: isSeized ? value.seizedFromAddress : null,
-      seizedFromPhoneNumber: isSeized ? value.seizedFromPhoneNumber : null,
+      seizedFromPartyGuid: isSeized ? value.seizedFromPartyGuid : null,
       intakeDate: intakeDate,
       intakeTime: intakeTime,
       collectedAppUserGuidRef: value.collectedAppUserGuidRef,
@@ -232,10 +245,7 @@ export const AddEditTaskExhibitModal: FC<AddEditTaskExhibitModalProps> = ({ clos
       propertyType: value.propertyType,
       description: value.description,
       quantity: value.quantity ?? null,
-      seizedFromFirstName: isSeized ? value.seizedFromFirstName : null,
-      seizedFromLastName: isSeized ? value.seizedFromLastName : null,
-      seizedFromAddress: isSeized ? value.seizedFromAddress : null,
-      seizedFromPhoneNumber: isSeized ? value.seizedFromPhoneNumber : null,
+      seizedFromPartyGuid: isSeized ? value.seizedFromPartyGuid : null,
       intakeDate: intakeDate,
       intakeTime: intakeTime,
       collectedAppUserGuidRef: value.collectedAppUserGuidRef,
@@ -316,94 +326,51 @@ export const AddEditTaskExhibitModal: FC<AddEditTaskExhibitModalProps> = ({ clos
             <form.Subscribe selector={(state) => state.values.propertyType}>
               {(propertyType) =>
                 propertyType === PropertyTypeEnum.SEIZED ? (
-                  <>
-                    <p className="fw-bold mt-3 mb-1">Seized from</p>
-                    <div className="bg-bc-brand-background-light-gray text-dark p-3 mb-3">
-                      {/* First name */}
-                      <FormField
-                        form={form}
-                        name="seizedFromFirstName"
-                        label="First name"
-                        required
-                        validators={{ onChange: requiredWhenSeized("First name is required") }}
-                        render={(field) => (
-                          <CompInput
-                            id="exhibit-seized-first-name"
-                            divid="exhibit-seized-first-name-value"
-                            type="input"
-                            inputClass="comp-form-control"
-                            error={field.state.meta.errors.map((error: any) => error.message || error).join(", ")}
-                            onChange={(evt: any) => field.handleChange(evt.target.value)}
-                            value={field.state.value}
-                            placeholder="Enter first name"
-                          />
+                  <FormField
+                    form={form}
+                    name="seizedFromPartyGuid"
+                    label="Seized from"
+                    required
+                    validators={{ onChange: requiredWhenSeized("Party is required") }}
+                    render={(field) => (
+                      <>
+                        <CompSelect
+                          id="exhibit-seized-from-party-select"
+                          classNamePrefix="comp-select"
+                          className="comp-details-input"
+                          options={partyOptions}
+                          value={
+                            partyOptions
+                              .flatMap((group) => group.options)
+                              .find((opt) => opt.value === field.state.value) ?? null
+                          }
+                          onChange={(option) => field.handleChange(option?.value || "")}
+                          placeholder="Select party"
+                          isClearable={true}
+                          showInactive={false}
+                          enableValidation={true}
+                          errorMessage={field.state.meta.errors.map((error: any) => error.message || error).join(", ")}
+                        />
+                        {hasNoParties && (
+                          <div
+                            id="exhibit-no-parties-message"
+                            className="text-muted small mt-1"
+                          >
+                            There are no parties on this investigation. Add the party to the investigation before
+                            recording a seized exhibit.
+                          </div>
                         )}
-                      />
-
-                      {/* Last name */}
-                      <FormField
-                        form={form}
-                        name="seizedFromLastName"
-                        label="Last name"
-                        required
-                        validators={{ onChange: requiredWhenSeized("Last name is required") }}
-                        render={(field) => (
-                          <CompInput
-                            id="exhibit-seized-last-name"
-                            divid="exhibit-seized-last-name-value"
-                            type="input"
-                            inputClass="comp-form-control"
-                            error={field.state.meta.errors.map((error: any) => error.message || error).join(", ")}
-                            onChange={(evt: any) => field.handleChange(evt.target.value)}
-                            value={field.state.value}
-                            placeholder="Enter last name"
-                          />
+                        {unlinkedSeizedFrom && (
+                          <div
+                            id="exhibit-previous-seized-from"
+                            className="text-muted small mt-1"
+                          >
+                            Previously recorded as: {unlinkedSeizedFrom}
+                          </div>
                         )}
-                      />
-
-                      {/* Address */}
-                      <FormField
-                        form={form}
-                        name="seizedFromAddress"
-                        label="Address"
-                        required
-                        validators={{ onChange: requiredWhenSeized("Address is required") }}
-                        render={(field) => (
-                          <CompInput
-                            id="exhibit-seized-address"
-                            divid="exhibit-seized-address-value"
-                            type="input"
-                            inputClass="comp-form-control"
-                            error={field.state.meta.errors.map((error: any) => error.message || error).join(", ")}
-                            onChange={(evt: any) => field.handleChange(evt.target.value)}
-                            value={field.state.value}
-                            placeholder="Enter address"
-                          />
-                        )}
-                      />
-
-                      {/* Phone number */}
-                      <FormField
-                        form={form}
-                        name="seizedFromPhoneNumber"
-                        label="Phone number"
-                        required
-                        validators={{ onChange: phoneRequiredWhenSeized("Enter a valid 10-digit phone number") }}
-                        render={(field) => (
-                          <ValidationPhoneInput
-                            className="comp-details-input"
-                            value={field.state.value ?? ""}
-                            onChange={(value: string) => field.handleChange(value || "")}
-                            maxLength={14}
-                            international={false}
-                            id="exhibit-seized-phone-number"
-                            errMsg={field.state.meta.errors.map((error: any) => error.message || error).join(", ")}
-                            placeholder="Enter phone number"
-                          />
-                        )}
-                      />
-                    </div>
-                  </>
+                      </>
+                    )}
+                  />
                 ) : null
               }
             </form.Subscribe>

@@ -1,5 +1,6 @@
 import { Mapper, createMap, forMember, mapFrom } from "@automapper/core";
 import { exhibit } from "../../../../prisma/investigation/generated/exhibit";
+import { InvestigationParty } from "../../investigation_party/dto/investigation_party";
 import { PaginatedResult, PaginationMetadata } from "../../../common/pagination.utility";
 
 export class Exhibit {
@@ -15,6 +16,7 @@ export class Exhibit {
   seizedFromLastName: string;
   seizedFromAddress: string;
   seizedFromPhoneNumber: string;
+  seizedFromParty?: InvestigationParty;
   intakeDate: Date;
   intakeTime: Date;
   collectedAppUserGuidRef: string;
@@ -32,10 +34,7 @@ export class CreateUpdateExhibitInput {
   description?: string;
   propertyType: string;
   quantity?: number;
-  seizedFromFirstName: string;
-  seizedFromLastName?: string;
-  seizedFromAddress?: string;
-  seizedFromPhoneNumber?: string;
+  seizedFromPartyGuid?: string;
   intakeDate?: Date;
   intakeTime?: Date;
   collectedAppUserGuidRef?: string;
@@ -112,6 +111,14 @@ export const mapPrismaExhibitToExhibit = (mapper: Mapper) => {
     forMember(
       (dest) => dest.seizedFromPhoneNumber,
       mapFrom((src) => src.seized_from_phone_number),
+    ),
+    forMember(
+      (dest) => dest.seizedFromParty,
+      mapFrom((src) =>
+        src.investigation_party
+          ? mapper.map(src.investigation_party, "investigation_party", "InvestigationParty")
+          : undefined,
+      ),
     ),
     forMember(
       (dest) => dest.intakeDate,
