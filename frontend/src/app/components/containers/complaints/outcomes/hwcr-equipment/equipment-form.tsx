@@ -12,7 +12,7 @@ import {
   selectTrapEquipment,
   selectHasQuantityEquipment,
 } from "@store/reducers/code-table";
-import { selectComplaint, selectComplaintCallerInformation } from "@store/reducers/complaints";
+import { selectComplaint, selectComplaintCallerInformation, selectComplaintDetails } from "@store/reducers/complaints";
 import { CompSelect } from "@components/common/comp-select";
 import { ToggleError } from "@common/toast";
 import { bcUtmZoneNumbers, getSelectedItem, formatLatLongCoordinate } from "@common/methods";
@@ -78,6 +78,7 @@ export const EquipmentForm: FC<EquipmentFormProps> = ({
   const dispatch = useAppDispatch();
   const { id = "" } = useParams<{ id: string }>();
   const complaintData = useAppSelector(selectComplaint);
+  const { area: complaintArea } = useAppSelector((state) => selectComplaintDetails(state, "HWCR"));
   const { ownedByAgencyCode } = useAppSelector(selectComplaintCallerInformation);
   const officersInAgencyList = useSelector(
     (state: RootState) => selectOfficersAndCollaboratorsByAgency(state, ownedByAgencyCode?.agency), // Pass agency here
@@ -518,6 +519,7 @@ export const EquipmentForm: FC<EquipmentFormProps> = ({
               utmZones={bcUtmZoneNumbers.map((zone: string) => {
                 return { value: zone, label: zone } as Option;
               })}
+              communityName={complaintArea}
               initXCoordinate={equipment?.xCoordinate}
               initYCoordinate={equipment?.yCoordinate}
               syncCoordinates={syncCoordinates}
