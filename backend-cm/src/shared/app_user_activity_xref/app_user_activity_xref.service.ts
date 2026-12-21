@@ -1,30 +1,41 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { SharedPrismaService } from "../../prisma/shared/prisma.shared.service";
 import { UserService } from "src/common/user.service";
+import { SubscriptionService } from "src/shared/subscription/subscription.service";
+import { ActivityTypeToEventEntity } from "src/common/nats_constants";
 
 @Injectable()
 export class AppUserActivityXrefService {
   constructor(
     private readonly prisma: SharedPrismaService,
     private readonly user: UserService,
+    private readonly subscriptionService: SubscriptionService,
   ) {}
 
   private readonly logger = new Logger(AppUserActivityXrefService.name);
 
   async addCollaborator(activityType: string, activityIdentifier: string, appUserGuid: string): Promise<void> {
     try {
-      await this.prisma.app_user_activity_xref.create({
-        data: {
-          activity_type: activityType,
-          activity_identifier_ref: activityIdentifier,
-          app_user_guid: appUserGuid,
-          app_user_activity_xref_code: "COLLABORAT",
-          active_ind: true,
-          create_user_id: this.user.getIdirUsername(),
-          create_utc_timestamp: new Date(),
-          update_user_id: this.user.getIdirUsername(),
-          update_utc_timestamp: new Date(),
-        },
+      await this.prisma.$transaction(async (tx) => {
+        await tx.app_user_activity_xref.create({
+          data: {
+            activity_type: activityType,
+            activity_identifier_ref: activityIdentifier,
+            app_user_guid: appUserGuid,
+            app_user_activity_xref_code: "COLLABORAT",
+            active_ind: true,
+            create_user_id: this.user.getIdirUsername(),
+            create_utc_timestamp: new Date(),
+            update_user_id: this.user.getIdirUsername(),
+            update_utc_timestamp: new Date(),
+          },
+        });
+        await this.subscriptionService.create(
+          ActivityTypeToEventEntity[activityType],
+          activityIdentifier,
+          [appUserGuid],
+          tx,
+        );
       });
     } catch (error) {
       this.logger.error("Error adding collaborator:", error);
@@ -74,7 +85,7 @@ export class AppUserActivityXrefService {
   ): Promise<void> {
     try {
       await this.prisma.$transaction(async (tx) => {
-        await Promise.all(
+        const appUserGuids = await Promise.all(
           assignments.map(async ({ code, appUserGuid }) => {
             const assigned = await tx.app_user_activity_xref.findFirst({
               where: {
@@ -116,8 +127,15 @@ export class AppUserActivityXrefService {
                   update_utc_timestamp: new Date(),
                 },
               });
+              return appUserGuid;
             }
           }),
+        );
+        await this.subscriptionService.create(
+          ActivityTypeToEventEntity[activityType],
+          activityIdentifier,
+          appUserGuids.filter(Boolean),
+          tx,
         );
       });
     } catch (error) {
@@ -174,6 +192,7 @@ export class AppUserActivityXrefService {
               update_utc_timestamp: new Date(),
             })),
           });
+          await this.subscriptionService.create(ActivityTypeToEventEntity[activityType], activityIdentifier, toAdd, tx);
         }
       });
     } catch (error) {

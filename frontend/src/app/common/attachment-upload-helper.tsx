@@ -17,6 +17,8 @@ interface UploadAttachmentsWithProgressParams {
   attachmentType: AttachmentEnum;
   toastId: Id;
   buildExtendedMeta?: (file: File, index: number) => Record<string, string>;
+  isSilent?: boolean;
+  failureMessage?: string;
 }
 
 // Uploads attachments with retry logic and progress bar.
@@ -28,6 +30,8 @@ export const uploadAttachmentsWithProgress = async ({
   attachmentType,
   toastId,
   buildExtendedMeta,
+  isSilent,
+  failureMessage = "Failed to upload",
 }: UploadAttachmentsWithProgressParams): Promise<string[]> => {
   const totalSize = files.reduce((sum, f) => sum + f.size, 0);
   let completedBytes = 0;
@@ -85,6 +89,7 @@ export const uploadAttachmentsWithProgress = async ({
           attachmentType,
           isSynchronous: false,
           extendedMeta: buildExtendedMeta?.(files[i], i),
+          isSilent,
           onUploadProgress: (progressEvent) => {
             if (progressEvent.total) {
               currentFilePercentage = Math.round((progressEvent.loaded * 100) / progressEvent.total);
@@ -110,10 +115,42 @@ export const uploadAttachmentsWithProgress = async ({
   }
 
   if (failedFiles.length > 0) {
-    ToggleError(`Failed to upload: ${failedFiles.join(", ")}`);
+    ToggleError(`${failureMessage}: ${failedFiles.join(", ")}`);
   }
 
   return failedFiles;
+};
+
+interface UploadToSharedPartyParams {
+  dispatch: any;
+  files: File[];
+  sharedPartyGuid?: string;
+  toastId: Id;
+}
+
+// Attachments live only in COMS, so a copy is uploaded against the shared party as well. This
+// sits outside the party save — a failure here leaves the investigation attachment intact and
+// is reported separately.
+export const uploadToSharedParty = async ({
+  dispatch,
+  files,
+  sharedPartyGuid,
+  toastId,
+}: UploadToSharedPartyParams): Promise<string[]> => {
+  if (!sharedPartyGuid) return [];
+
+  const failedSharedFiles = await uploadAttachmentsWithProgress({
+    dispatch,
+    files,
+    identifier: sharedPartyGuid,
+    subIdentifier: undefined,
+    attachmentType: AttachmentEnum.PARTY_ATTACHMENT,
+    toastId,
+    isSilent: true,
+    failureMessage: "Attachment saved to the investigation, but could not sync to the shared party",
+  });
+
+  return failedSharedFiles;
 };
 
 interface CopyInvestigationPartyAttachmentsParams {

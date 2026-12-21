@@ -6,6 +6,7 @@ import { Investigation, InvestigationParty, Task, UpdateInvestigationInput } fro
 import { InvestigationTabs } from "@/app/components/containers/investigations/details/investigation-navigation";
 import { applyStatusClass } from "@/app/common/methods";
 import { gql } from "graphql-request";
+import { useGraphQLQuery } from "@/app/graphql/hooks";
 import { useGraphQLMutation } from "@/app/graphql/hooks/useGraphQLMutation";
 import { DismissToast, TOAST_POSITION, ToggleError, ToggleInformation, ToggleSuccess } from "@/app/common/toast";
 import { ChangeStatusModal, StatusChangeAdvisory } from "@/app/components/common/change-status-modal";
@@ -37,6 +38,22 @@ const UPDATE_INVESTIGATION = gql`
   }
 `;
 
+const IS_SUBSCRIBED = gql`
+  query IsSubscribed($targetEntityTypeCode: String!, $targetId: String!) {
+    isSubscribed(targetEntityTypeCode: $targetEntityTypeCode, targetId: $targetId)
+  }
+`;
+
+const UPDATE_SUBSCRIPTION = gql`
+  mutation UpdateSubscription($targetEntityTypeCode: String!, $targetId: String!, $activeIndicator: Boolean!) {
+    updateSubscription(
+      targetEntityTypeCode: $targetEntityTypeCode
+      targetId: $targetId
+      activeIndicator: $activeIndicator
+    )
+  }
+`;
+
 interface InvestigationHeaderProps {
   investigation?: Investigation;
   onStatusUpdated?: () => void;
@@ -52,6 +69,7 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
 }) => {
   const dispatch = useAppDispatch();
   const showInvestigationCollaboration = useAppSelector(isFeatureActive(FEATURE_TYPES.INVESTIGATION_COLLABORATION));
+  const showNotifications = useAppSelector(isFeatureActive(FEATURE_TYPES.NOTIFICATIONS));
   const { handleChildDirtyChange, hideCallback } = useModalDirtyWarning(onDirtyChange);
   const userGuid = useAppSelector(appUserGuid);
   const hasAccess = hasInvestigationAccess(investigation, userGuid);
@@ -90,10 +108,37 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
     },
   });
 
+  const { data: subscriptionData } = useGraphQLQuery<{ isSubscribed: boolean }>(IS_SUBSCRIBED, {
+    queryKey: ["isSubscribed", "INVESTIGATION", investigation?.investigationGuid],
+    variables: { targetEntityTypeCode: "INVESTIGATION", targetId: investigation?.investigationGuid },
+    enabled: !!investigation?.investigationGuid && showNotifications,
+  });
+  const isSubscribed = subscriptionData?.isSubscribed;
+
+  const updateSubscriptionMutation = useGraphQLMutation(UPDATE_SUBSCRIPTION, {
+    invalidateQueries: [["isSubscribed"]],
+    onSuccess: (_, { activeIndicator }) => {
+      ToggleSuccess(
+        activeIndicator ? "Subscribed to investigation successfully" : "Unsubscribed from investigation successfully",
+      );
+    },
+    onError: () => {
+      ToggleError("Failed to update subscription");
+    },
+  });
+
   const handleOpenStatusModal = () => setShowStatusModal(true);
   const handleCloseStatusModal = () => setShowStatusModal(false);
   const handleSaveStatus = async (input: UpdateInvestigationInput, investigationGuid?: string | null) => {
     await updateStatusMutation.mutateAsync({ investigationGuid, input });
+  };
+
+  const handleUpdateSubscription = () => {
+    updateSubscriptionMutation.mutate({
+      targetEntityTypeCode: "INVESTIGATION",
+      targetId: investigation?.investigationGuid,
+      activeIndicator: !isSubscribed,
+    });
   };
 
   const handleOpenAssignModal = () => setShowAssignModal(true);
@@ -261,6 +306,17 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
                       <i className="bi bi-arrow-repeat"></i>
                       <span>Update Status</span>
                     </Dropdown.Item>
+                    {showNotifications && (
+                      <Dropdown.Item
+                        as="button"
+                        id="subscribe-button"
+                        onClick={handleUpdateSubscription}
+                        disabled={isSubscribed === undefined}
+                      >
+                        <i className={`bi ${isSubscribed ? "bi-bell-fill" : "bi-bell"}`}></i>
+                        <span>{isSubscribed ? "Unsubscribe" : "Subscribe"}</span>
+                      </Dropdown.Item>
+                    )}
                     {showInvestigationCollaboration && (
                       <Dropdown.Item
                         as="button"
@@ -305,6 +361,18 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
                   <i className="bi bi-arrow-repeat"></i>
                   <span>Update status</span>
                 </Button>
+                {showNotifications && (
+                  <Button
+                    id="details-screen-subscribe-button"
+                    title={isSubscribed ? "Unsubscribe from investigation" : "Subscribe to investigation"}
+                    variant="outline-light"
+                    onClick={handleUpdateSubscription}
+                    disabled={isSubscribed === undefined}
+                  >
+                    <i className={`bi ${isSubscribed ? "bi-bell-fill" : "bi-bell"}`}></i>
+                    <span>{isSubscribed ? "Unsubscribe" : "Subscribe"}</span>
+                  </Button>
+                )}
 
                 <Dropdown className="comp-header-kebab-menu">
                   <Dropdown.Toggle

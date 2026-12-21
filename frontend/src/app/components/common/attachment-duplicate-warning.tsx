@@ -8,10 +8,12 @@ type Props = {
   onCancel: () => void;
   /** Accepts the selection, replacing the existing attachment(s). */
   onConfirm: () => void;
+  /** Where the existing attachment(s) are, e.g. "on this task". Omitted, the wording doesn't say. */
+  existsIn?: string;
 };
 
 /** Warns that incoming files share a name with existing attachments, before they are staged for upload. */
-export const AttachmentDuplicateWarning: FC<Props> = ({ fileNames, onCancel, onConfirm }) => (
+export const AttachmentDuplicateWarning: FC<Props> = ({ fileNames, onCancel, onConfirm, existsIn }) => (
   <Alert
     variant="warning"
     className="comp-complaint-details-alert mt-3"
@@ -19,7 +21,7 @@ export const AttachmentDuplicateWarning: FC<Props> = ({ fileNames, onCancel, onC
     <div className="d-flex align-items-start gap-2">
       <i className="bi bi-exclamation-triangle mt-1" />
       <span>
-        <strong>Duplicate file detected</strong>
+        <strong>Duplicate file detected{existsIn && ` ${existsIn}`}</strong>
         <p>
           {fileNames.length === 1 ? (
             <>
@@ -29,7 +31,7 @@ export const AttachmentDuplicateWarning: FC<Props> = ({ fileNames, onCancel, onC
             </>
           ) : (
             <>
-              <span>Attachments with the following names already exist.</span>
+              <span>Attachments with the following names already exist.{existsIn && ` ${existsIn}`}</span>
               <ul className="mt-3 list-unstyled">
                 {fileNames.map((fileName) => (
                   <li

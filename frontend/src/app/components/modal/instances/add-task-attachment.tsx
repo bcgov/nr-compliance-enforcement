@@ -1,7 +1,7 @@
 import { useAppDispatch, useAppSelector } from "@/app/hooks/hooks";
 import { appUserGuid, selectModalData } from "@/app/store/reducers/app";
 import { FC, useCallback, useEffect, useMemo, useState } from "react";
-import { Alert, Modal } from "react-bootstrap";
+import { Alert, Form, Modal } from "react-bootstrap";
 import { useForm, useStore } from "@tanstack/react-form";
 import { z } from "zod";
 import { CompInput } from "@components/common/comp-input";
@@ -16,7 +16,7 @@ import {
   buildUploadedByMeta,
   MAX_ATTACHMENT_PREVIEWS,
 } from "@/app/common/attachment-utils";
-import { uploadAttachmentsWithProgress } from "@/app/common/attachment-upload-helper";
+import { uploadAttachmentsWithProgress, uploadToSharedParty } from "@/app/common/attachment-upload-helper";
 import AttachmentEnum from "@/app/constants/attachment-enum";
 import { attachmentUploadComplete$ } from "@/app/types/events/attachment-events";
 import format from "date-fns/format";
@@ -27,7 +27,7 @@ import {
 } from "@/app/store/reducers/officer";
 import { getUserAgency } from "@/app/service/user-service";
 import { COMSObject } from "@/app/types/coms/object";
-import { updateAttachmentMetadata } from "@/app/store/reducers/attachments";
+import { getAttachments, updateAttachmentMetadata } from "@/app/store/reducers/attachments";
 import { useFormDirtyState } from "@/app/hooks/use-unsaved-changes-warning";
 import { fileTypeOptions } from "@/app/components/common/file-type-options";
 import { parseISO } from "date-fns";
@@ -44,13 +44,28 @@ import Option from "@/app/types/app/option";
 import { selectCodeTable } from "@/app/store/reducers/code-table";
 import { CODE_TABLE_TYPES } from "@/app/constants/code-table-types";
 import { ModalFooter } from "@/app/components/modal/modal-footer";
+import { Id } from "react-toastify";
 
-const UPDATE_INVESTIGATION_TIMESTAMP = gql`
-  mutation UpdateInvestigationTimestamp($investigationGuid: String!) {
-    updateInvestigationTimestamp(investigationGuid: $investigationGuid) {
-      investigationGuid
-      updatedTimestamp
+const UPDATE_TASK_TIMESTAMP = gql`
+  mutation UpdateTaskTimestamp($taskId: String!) {
+    updateTaskTimestamp(taskId: $taskId) {
+      taskIdentifier
+      updatedDate
     }
+  }
+`;
+
+const RECORD_INVESTIGATION_PARTY_IMAGE_CHANGES = gql`
+  mutation RecordInvestigationPartyImageChanges(
+    $investigationGuid: String!
+    $partyIdentifier: String!
+    $images: [ImageUpdateInput!]!
+  ) {
+    recordInvestigationPartyImageChanges(
+      investigationGuid: $investigationGuid
+      partyIdentifier: $partyIdentifier
+      images: $images
+    )
   }
 `;
 
@@ -122,9 +137,15 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
     { label: "Officers", options: assignableOfficersExtendedSorted },
   ];
 
-  const updateInvestigationTimestampMutation = useGraphQLMutation(UPDATE_INVESTIGATION_TIMESTAMP, {
+  const updateTaskTimestampMutation = useGraphQLMutation(UPDATE_TASK_TIMESTAMP, {
     onError: () => {
-      ToggleError("Failed to update investigation timestamp");
+      ToggleError("Failed to update task timestamp");
+    },
+  });
+
+  const recordPartyImageChangesMutation = useGraphQLMutation(RECORD_INVESTIGATION_PARTY_IMAGE_CHANGES, {
+    onError: () => {
+      ToggleError("Failed to update party history");
     },
   });
 
@@ -141,6 +162,10 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
 
   // State
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  // Display names of the files the selected party already has, on the investigation party and the shared party
+  const [partyFileNames, setPartyFileNames] = useState<string[]>([]);
+  // Save waits for the party's file names, otherwise a matching photo could be replaced without a warning
+  const [isLoading, setIsLoading] = useState(false);
 
   // Form Definition
   const form = useForm({
@@ -153,6 +178,8 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       date: attachment?.date ? parseISO(attachment.date) : new Date(),
       takenBy: attachment?.takenBy ?? defaultAssignee ?? "",
       location: attachment?.location ?? "",
+      uploadToParty: false,
+      partyIdentifier: "",
     },
     onSubmitInvalid: () => {
       ToggleError("Errors in form");
@@ -164,6 +191,8 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
 
   // Data and Types
   const fileType = useStore(form.baseStore, (state) => state.values.fileType);
+  const uploadToParty = useStore(form.baseStore, (state) => state.values.uploadToParty);
+  const selectedPartyIdentifier = useStore(form.baseStore, (state) => state.values.partyIdentifier);
   type FormValues = typeof form.state.values;
 
   // Form Dirty Tracking
@@ -182,10 +211,91 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
     }
   }, [isFormDirty, markDirty]);
 
+  // Brings the newly shown party fields into view when the user opts to also upload to a party
+  useEffect(() => {
+    if (uploadToParty) {
+      document.getElementById("upload-to-party-alert")?.scrollIntoView({ behavior: "smooth", block: "end" });
+    }
+  }, [uploadToParty]);
+
   const { duplicateFileNames, isBlocked, confirm, reset } = useDuplicateFileWarning({
     stagedNames: slides.map((s) => getDisplayFilename(s.name)),
     existingNames: (existingAttachments ?? []).map((a: COMSObject) => getDisplayFilename(a.name)),
   });
+
+  // Same check against the selected party, so a party photo is never replaced without confirmation
+  const {
+    duplicateFileNames: partyDuplicateFileNames,
+    isBlocked: isPartyBlocked,
+    confirm: confirmPartyDuplicates,
+    reset: resetPartyDuplicates,
+  } = useDuplicateFileWarning({
+    stagedNames: slides.map((s) => getDisplayFilename(s.name)),
+    existingNames: partyFileNames,
+  });
+
+  // Loads the selected party's file names whenever the selection changes. Confirmations are cleared so they never
+  // carry over from a previously selected party.
+  useEffect(() => {
+    resetPartyDuplicates();
+    setPartyFileNames([]);
+    if (!selectedPartyIdentifier) {
+      setIsLoading(false);
+      return;
+    }
+
+    setIsLoading(true);
+    let isCurrent = true;
+    const selectedParty = (parties as InvestigationParty[]).find(
+      (party) => party.partyIdentifier === selectedPartyIdentifier,
+    );
+
+    const loadPartyFileNames = async () => {
+      try {
+        const [investigationPartyAttachments, sharedPartyAttachments] = await Promise.all([
+          dispatch(
+            getAttachments(
+              investigationIdentifier,
+              selectedPartyIdentifier,
+              AttachmentEnum.INVESTIGATION_PARTY_ATTACHMENT,
+              false,
+              true,
+            ),
+          ),
+          selectedParty?.partyReference
+            ? dispatch(
+                getAttachments(selectedParty.partyReference, undefined, AttachmentEnum.PARTY_ATTACHMENT, false, true),
+              )
+            : Promise.resolve([]),
+        ]);
+
+        // ignore a response for a party that is no longer selected
+        if (isCurrent) {
+          setPartyFileNames(
+            [...investigationPartyAttachments, ...sharedPartyAttachments].map((obj: COMSObject) =>
+              getDisplayFilename(obj.name),
+            ),
+          );
+        }
+      } catch {
+        // without the party's file names a photo could be replaced without a warning, so the selection is cleared
+        if (isCurrent) {
+          ToggleError("Unable to check the party's existing photos. Select the party again to retry.");
+          form.setFieldValue("partyIdentifier", "");
+        }
+      } finally {
+        if (isCurrent) {
+          setIsLoading(false);
+        }
+      }
+    };
+
+    void loadPartyFileNames();
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [selectedPartyIdentifier, parties, investigationIdentifier, dispatch, resetPartyDuplicates, form]);
 
   // Orchestrates integration with TanStack Form and contains logic for tracking duplicates
   const onFileSelect = useCallback(
@@ -270,7 +380,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
     } else {
       await handleAdd(value, taskIdentifier);
     }
-    await updateInvestigationTimestampMutation.mutateAsync({ investigationGuid: investigationIdentifier });
+    await updateTaskTimestampMutation.mutateAsync({ taskId: taskIdentifier });
   };
 
   // Function to add attachments to a task.
@@ -307,7 +417,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       return existingSequence ?? String(baseSequence + i + 1).padStart(4, "0");
     });
 
-    await uploadAttachmentsWithProgress({
+    const failedFiles = await uploadAttachmentsWithProgress({
       dispatch,
       files,
       identifier: investigationIdentifier,
@@ -321,8 +431,59 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
       }),
     });
 
+    // only files that made it onto the task are also uploaded to the party
+    const uploadedTaskFiles = files.filter((file) => !failedFiles.includes(file.name));
+    const uploadedPartyFiles =
+      value.uploadToParty && value.partyIdentifier && uploadedTaskFiles.length > 0
+        ? await uploadToSelectedParty(uploadedTaskFiles, value.partyIdentifier, toastId)
+        : [];
+
     DismissToast(toastId);
     attachmentUploadComplete$.next(taskIdentifier);
+
+    if (uploadedPartyFiles.length > 0) {
+      try {
+        await recordPartyImageChangesMutation.mutateAsync({
+          investigationGuid: investigationIdentifier,
+          partyIdentifier: value.partyIdentifier,
+          images: uploadedPartyFiles.map((file) => {
+            const fileName = getDisplayFilename(file.name);
+            return { fileName, verb: partyFileNames.includes(fileName) ? "EDITED" : "ADDED" };
+          }),
+        });
+      } catch {
+        // the mutation's onError has already notified the user; the uploads succeeded, so carry on with the save
+      }
+    }
+  };
+
+  // Uploads the files to the selected investigation party, then copies them to the shared party if it is published.
+  // Returns the files to record in party history.
+  const uploadToSelectedParty = async (files: File[], partyIdentifier: string, toastId: Id): Promise<File[]> => {
+    const failedPartyFiles = await uploadAttachmentsWithProgress({
+      dispatch,
+      files,
+      identifier: investigationIdentifier,
+      subIdentifier: partyIdentifier,
+      attachmentType: AttachmentEnum.INVESTIGATION_PARTY_ATTACHMENT,
+      toastId,
+      isSilent: true,
+      failureMessage: "Attachment saved to the task, but could not upload to the party",
+    });
+
+    const uploadedPartyFiles = files.filter((file) => !failedPartyFiles.includes(file.name));
+    if (uploadedPartyFiles.length === 0) return [];
+
+    const selectedParty = (parties as InvestigationParty[]).find((party) => party.partyIdentifier === partyIdentifier);
+    const failedSharedFiles = await uploadToSharedParty({
+      dispatch,
+      files: uploadedPartyFiles,
+      sharedPartyGuid: selectedParty?.partyReference ?? undefined,
+      toastId,
+    });
+
+    // history lives on the shared party, so a file that didn't reach it isn't recorded
+    return uploadedPartyFiles.filter((file) => !failedSharedFiles.includes(file.name));
   };
 
   // function to delete a single object from a task
@@ -514,6 +675,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
             {isBlocked && (
               <AttachmentDuplicateWarning
                 fileNames={duplicateFileNames}
+                existsIn="on this task"
                 onCancel={() => {
                   reset();
                   form.setFieldValue("file", null);
@@ -546,6 +708,12 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
                       form.setFieldValue("location", "");
                       form.resetField("takenBy");
                       form.resetField("location");
+                    }
+                    if (option?.value !== "Photo") {
+                      form.setFieldValue("uploadToParty", false);
+                      form.setFieldValue("partyIdentifier", "");
+                      form.resetField("uploadToParty");
+                      form.resetField("partyIdentifier");
                     }
                   }}
                   placeholder="Select file type"
@@ -673,6 +841,96 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
                 />
               </>
             )}
+
+            {/* Also upload to a party - photos only, add mode only */}
+            {!attachment && fileType === "Photo" && partyOptions.length > 0 && (
+              <>
+                <FormField
+                  form={form}
+                  name="uploadToParty"
+                  label="Party profile"
+                  render={(field) => (
+                    <Form.Check
+                      type="checkbox"
+                      id="upload-to-party-checkbox"
+                      label="Attach a copy to party profile"
+                      checked={!!field.state.value}
+                      onChange={(e) => {
+                        field.handleChange(e.target.checked);
+                        if (!e.target.checked) {
+                          form.setFieldValue("partyIdentifier", "");
+                          form.resetField("partyIdentifier");
+                        }
+                      }}
+                    />
+                  )}
+                />
+
+                {uploadToParty && (
+                  <>
+                    <FormField
+                      form={form}
+                      name="partyIdentifier"
+                      label="Party"
+                      required
+                      validators={{
+                        onChange: ({ value }: { value: string }) => {
+                          const isUploadToPartyChecked = !!form.getFieldValue("uploadToParty");
+                          return isUploadToPartyChecked && !value ? { message: "Party is required" } : undefined;
+                        },
+                      }}
+                      render={(field) => (
+                        <CompSelect
+                          id="upload-party-select"
+                          classNamePrefix="comp-select"
+                          className="comp-details-input"
+                          options={partyOptions}
+                          value={partyOptions.find((opt) => opt.value === field.state.value)}
+                          onChange={(option) => field.handleChange(option?.value || "")}
+                          placeholder="Select party"
+                          isClearable={true}
+                          showInactive={false}
+                          enableValidation={true}
+                          errorMessage={field.state.meta.errors?.[0]?.message || ""}
+                        />
+                      )}
+                    />
+
+                    {/* Party Duplicate Warning */}
+                    {isPartyBlocked && (
+                      <AttachmentDuplicateWarning
+                        fileNames={partyDuplicateFileNames}
+                        existsIn="on the selected party's profile"
+                        onCancel={() => {
+                          resetPartyDuplicates();
+                          form.setFieldValue("partyIdentifier", "");
+                        }}
+                        onConfirm={confirmPartyDuplicates}
+                      />
+                    )}
+
+                    {!isBlocked && !isPartyBlocked && (
+                      <Alert
+                        variant="info"
+                        className="comp-complaint-details-alert mt-3 mb-0"
+                        id="upload-to-party-alert"
+                      >
+                        <div className="d-flex align-items-start gap-2">
+                          <i className="bi bi-info-circle" />
+                          <span>
+                            <strong>Shared with party profile</strong>
+                            <p className="mb-0">
+                              This photo will also be added to the selected party's profile. It will be visible to all
+                              NatSuite users, including users outside of your agency.
+                            </p>
+                          </span>
+                        </div>
+                      </Alert>
+                    )}
+                  </>
+                )}
+              </>
+            )}
           </fieldset>
         </form>
         {showDeleteConfirm && (
@@ -701,7 +959,7 @@ export const AddEditTaskAttachmentModal: FC<AddEditTaskAttachmentModalProps> = (
           onCancel={handleClose}
           onSave={handleSubmit}
           onDelete={() => setShowDeleteConfirm(true)}
-          isBlocked={isBlocked}
+          isBlocked={isBlocked || isPartyBlocked || isLoading}
           onConfirmDelete={handleSubmit}
         />
       </Modal.Footer>
