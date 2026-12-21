@@ -27,7 +27,7 @@ export const buildPartyOptionsByRole = (
           ?.shortDescription ?? role;
       return {
         label: roleText ? toPlural(toSentenceCase(roleText)) : "No role",
-        options: options.sort((a, b) =>
+        options: options.toSorted((a, b) =>
           (a.label ?? "").localeCompare(b.label ?? "", undefined, { sensitivity: "base" }),
         ),
       };
