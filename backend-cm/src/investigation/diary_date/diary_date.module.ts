@@ -13,6 +13,7 @@ import { PaginationUtility } from "src/common/pagination.utility";
 import { CosGeoOrgUnitModule } from "src/shared/cos_geo_org_unit/cos_geo_org_unit.module";
 import { AppUserActivityXrefModule } from "src/shared/app_user_activity_xref/app_user_activity_xref.module";
 import { LegislationModule } from "src/shared/legislation/legislation.module";
+import { SubscriptionModule } from "src/shared/subscription/subscription.module";
 import { TaskModule } from "src/investigation/task/task.module";
 
 @Module({
@@ -24,6 +25,7 @@ import { TaskModule } from "src/investigation/task/task.module";
     CosGeoOrgUnitModule,
     AppUserActivityXrefModule,
     LegislationModule,
+    SubscriptionModule,
     TaskModule,
   ],
   providers: [

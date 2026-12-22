@@ -113,6 +113,11 @@ export const CreateComplaint: FC = () => {
 
   const [complaintData, applyComplaintData] = useState<ComplaintAlias>();
 
+  const communityName = useMemo(
+    () => areaCodes.find((option) => option.value === complaintData?.organization?.area)?.label,
+    [areaCodes, complaintData?.organization?.area],
+  );
+
   let initialComplaintType: string = COMPLAINT_TYPES.HWCR;
   if (agency === AgencyType.CEEB || agency === AgencyType.NROS || agency === AgencyType.MINES) {
     initialComplaintType = COMPLAINT_TYPES.ERS;
@@ -1080,6 +1085,7 @@ export const CreateComplaint: FC = () => {
             utmZones={bcUtmZoneNumbers.map((zone: string) => {
               return { value: zone, label: zone } as Option;
             })}
+            communityName={communityName}
             initXCoordinate={longitude}
             initYCoordinate={latitude}
             syncCoordinates={syncCoordinates}

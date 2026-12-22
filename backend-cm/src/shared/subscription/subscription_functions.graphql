@@ -1,0 +1,7 @@
+type Query {
+  isSubscribed(targetEntityTypeCode: String!, targetId: String!): Boolean!
+}
+
+type Mutation {
+  updateSubscription(targetEntityTypeCode: String!, targetId: String!, activeIndicator: Boolean!): Boolean!
+}

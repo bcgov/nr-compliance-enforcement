@@ -1,30 +1,24 @@
 import { FC } from "react";
 import logoSm from "@assets/images/branding/BCgov-vert-sm.png";
 import logoLg from "@assets/images/branding/BCgov-lg.png";
-import { NavDropdown, Badge } from "react-bootstrap";
+import { NavDropdown } from "react-bootstrap";
 import { useAppSelector } from "@hooks/hooks";
-import { alertCount, profileInitials, isFeatureActive } from "@store/reducers/app";
+import { profileInitials, isFeatureActive } from "@store/reducers/app";
 import { Link } from "react-router-dom";
 import config from "@/config";
 import EnvironmentBanner from "./environment-banner";
+import { Notifications } from "./notifications";
 import { FEATURE_TYPES } from "@constants/feature-flag-types";
+import UserService from "@service/user-service";
+import { Roles, coreRoles } from "@apptypes/app/roles";
 
 export const Header: FC = () => {
   const initials = useAppSelector(profileInitials);
-  const alerts = useAppSelector(alertCount);
   const showExperimentalFeature = useAppSelector(isFeatureActive(FEATURE_TYPES.EXPERIMENTAL_FEATURE));
-
-  const renderBadge = (): JSX.Element => {
-    return (
-      <Badge
-        bg="danger"
-        pill
-        className="comp-badge"
-      >
-        {alerts}
-      </Badge>
-    );
-  };
+  const showNotifications =
+    useAppSelector(isFeatureActive(FEATURE_TYPES.NOTIFICATIONS)) &&
+    UserService.hasRole(coreRoles) &&
+    !UserService.hasRole(Roles.READ_ONLY);
 
   const environmentName = config.ENVIRONMENT_NAME || "production";
 
@@ -53,20 +47,11 @@ export const Header: FC = () => {
         <div className="comp-header-content">
           <div className="comp-header-left">{/* <!-- future left hand content --> */}</div>
           <div className="comp-header-right">
-            {/* Notifications */}
-            <div className="widget-content-left">
-              {showExperimentalFeature && (
-                <div className="comp-alert-badge">
-                  <i className="bi bi-bell"></i>
-                  {alerts > 0 && renderBadge()}
-                </div>
-              )}
-            </div>
-
             {/* User Profile Avatar & Menu */}
             <div className="comp-header-profile-menu">
+              {showNotifications && <Notifications />}
               {/* <!-- placeholder menu --> */}
-              {showExperimentalFeature ? (
+              {!showNotifications && showExperimentalFeature && (
                 <NavDropdown
                   title={
                     <div
@@ -81,7 +66,8 @@ export const Header: FC = () => {
                   <NavDropdown.Divider />
                   <NavDropdown.Item href="#action/3.4">Separated link</NavDropdown.Item>
                 </NavDropdown>
-              ) : (
+              )}
+              {!showNotifications && !showExperimentalFeature && (
                 <div
                   data-initials={initials}
                   className="comp-profile-avatar"
