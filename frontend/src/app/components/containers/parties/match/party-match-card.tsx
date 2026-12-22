@@ -15,6 +15,7 @@ import { isYoungPerson } from "@/app/common/methods";
 import { formatDateObjectAsString, parseUTCDateToLocal } from "@/app/common/date-utils";
 import { CompBadge } from "@/app/common/comp-badge";
 import { selectCanAccessParties } from "@/app/access/module-access";
+import { formatPostalCode } from "@/app/common/postal-code-utils";
 
 const MATCH_FIELD_LABELS: Record<string, string> = {
   driversLicenseNumber: "Driver's licence",
@@ -117,7 +118,7 @@ export const PartyMatchCard: FC<PartyMatchCardProps> = ({
         primaryAddress.city,
         countrySubdivisions?.find((code: any) => code.countrySubdivisionCode === primaryAddress.province)
           ?.shortDescription,
-        primaryAddress.postalCode,
+        formatPostalCode(primaryAddress.postalCode),
         countries?.find((code: any) => code.countryCode === primaryAddress.country)?.longDescription,
       ]
         .filter(Boolean)

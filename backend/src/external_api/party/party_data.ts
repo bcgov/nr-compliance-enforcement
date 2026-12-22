@@ -1,4 +1,4 @@
-import { formatPhonenumber } from "src/common/methods";
+import { formatPhonenumber, formatPostalCode } from "src/common/methods";
 import { toDecisionLabel } from "src/external_api/investigation/decision_label";
 
 // Shared by the party report builders: party-level types, query fields, code tables and section helpers
@@ -270,7 +270,7 @@ export const buildAddresses = (
         addr.city,
         describeCode(codeMaps.countrySubdivisions, addr.province),
         describeCode(codeMaps.countries, addr.country),
-        addr.postalCode,
+        formatPostalCode(addr.postalCode),
       ]
         .filter(Boolean)
         .join(", "),
