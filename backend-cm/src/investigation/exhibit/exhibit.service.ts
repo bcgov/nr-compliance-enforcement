@@ -1,4 +1,4 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { InvestigationPrismaService } from "../../prisma/investigation/prisma.investigation.service";
 import { InjectMapper } from "@automapper/nestjs";
 import { Mapper } from "@automapper/core";
@@ -8,6 +8,20 @@ import { UserService } from "../../common/user.service";
 import { PaginationUtility } from "../../common/pagination.utility";
 import { withRlsTransaction } from "../../pg-session-extension/with-rls-transaction";
 import { TaskService } from "src/investigation/task/task.service";
+
+const SEIZED_PROPERTY_TYPE = "S";
+
+const SEIZED_FROM_PARTY_INCLUDE = {
+  include: {
+    investigation_person: { where: { active_ind: true } },
+    investigation_business: { where: { active_ind: true } },
+    investigation_contact_method: { where: { active_ind: true } },
+    investigation_address: {
+      where: { active_ind: true },
+      include: { investigation_contact_method: { where: { active_ind: true } } },
+    },
+  },
+};
 
 @Injectable()
 export class ExhibitService {
@@ -47,6 +61,7 @@ export class ExhibitService {
         seized_from_last_name: true,
         seized_from_address: true,
         seized_from_phone_number: true,
+        investigation_party: SEIZED_FROM_PARTY_INCLUDE,
         collected_utc_date: true,
         collected_utc_time: true,
         collected_by_app_user_guid_ref: true,
@@ -64,7 +79,40 @@ export class ExhibitService {
       },
     });
 
-    return this.mapper.mapArray<exhibit, Exhibit>(prismaExhibits as Array<exhibit>, "exhibit", "Exhibit");
+    return this.mapper.mapArray<exhibit, Exhibit>(prismaExhibits as unknown as Array<exhibit>, "exhibit", "Exhibit");
+  }
+
+  /**
+   * Resolves the party to store on an exhibit. A seized item must be linked to an active party on the same
+   * investigation, and any other item is not linked to a party.
+   */
+  private async _resolveSeizedFromPartyGuid(
+    db: any,
+    investigationGuid: string,
+    exhibitInput: CreateUpdateExhibitInput,
+  ): Promise<string | null> {
+    if (exhibitInput.propertyType !== SEIZED_PROPERTY_TYPE) {
+      return null;
+    }
+
+    if (!exhibitInput.seizedFromPartyGuid) {
+      throw new BadRequestException("A seized exhibit must be associated with a party.");
+    }
+
+    const party = await db.investigation_party.findFirst({
+      where: {
+        investigation_party_guid: exhibitInput.seizedFromPartyGuid,
+        investigation_guid: investigationGuid,
+        active_ind: true,
+      },
+      select: { investigation_party_guid: true },
+    });
+
+    if (!party) {
+      throw new BadRequestException("The selected party is not on this investigation.");
+    }
+
+    return party.investigation_party_guid;
   }
 
   private readonly SORT_FIELD_MAP: Record<string, string> = {
@@ -107,6 +155,28 @@ export class ExhibitService {
         },
         {
           seized_from_phone_number: { contains: filters.search, mode: "insensitive" },
+        },
+        {
+          investigation_party: {
+            OR: [
+              {
+                investigation_person: {
+                  some: {
+                    active_ind: true,
+                    OR: [
+                      { first_name: { contains: filters.search, mode: "insensitive" } },
+                      { last_name: { contains: filters.search, mode: "insensitive" } },
+                    ],
+                  },
+                },
+              },
+              {
+                investigation_business: {
+                  some: { active_ind: true, name: { contains: filters.search, mode: "insensitive" } },
+                },
+              },
+            ],
+          },
         },
         {
           property_tag_number: { contains: filters.search, mode: "insensitive" },
@@ -167,6 +237,7 @@ export class ExhibitService {
         destinationTypeName: "Exhibit",
         mapper: this.mapper,
         whereClause: where,
+        includeClause: { investigation_party: SEIZED_FROM_PARTY_INCLUDE },
         orderByClause: orderBy,
       },
     );
@@ -202,6 +273,7 @@ export class ExhibitService {
         seized_from_last_name: true,
         seized_from_address: true,
         seized_from_phone_number: true,
+        investigation_party: SEIZED_FROM_PARTY_INCLUDE,
         collected_utc_date: true,
         collected_utc_time: true,
         collected_by_app_user_guid_ref: true,
@@ -216,7 +288,7 @@ export class ExhibitService {
       },
     });
 
-    return this.mapper.map<exhibit, Exhibit>(prismaExhibit as exhibit, "exhibit", "Exhibit");
+    return this.mapper.map<exhibit, Exhibit>(prismaExhibit as unknown as exhibit, "exhibit", "Exhibit");
   }
 
   async create(exhibitInput: CreateUpdateExhibitInput): Promise<Exhibit> {
@@ -235,6 +307,12 @@ export class ExhibitService {
             },
           },
         });
+
+        const seizedFromPartyGuid = await this._resolveSeizedFromPartyGuid(
+          db,
+          exhibitInput.investigationGuid,
+          exhibitInput,
+        );
 
         const highestExhibit = await db.exhibit.findFirst({
           where: {
@@ -265,10 +343,7 @@ export class ExhibitService {
             property_type: exhibitInput.propertyType,
             description_text: exhibitInput.description,
             quantity_amount: exhibitInput.quantity,
-            seized_from_first_name: exhibitInput.seizedFromFirstName,
-            seized_from_last_name: exhibitInput.seizedFromLastName,
-            seized_from_address: exhibitInput.seizedFromAddress,
-            seized_from_phone_number: exhibitInput.seizedFromPhoneNumber,
+            investigation_party_guid: seizedFromPartyGuid,
             collected_utc_date: exhibitInput.intakeDate ?? new Date(),
             collected_utc_time: exhibitInput.intakeTime,
             collected_by_app_user_guid_ref: exhibitInput.collectedAppUserGuidRef,
@@ -323,6 +398,17 @@ export class ExhibitService {
   async update(exhibitInput: CreateUpdateExhibitInput): Promise<Exhibit> {
     try {
       const exhibit = await withRlsTransaction(this.prisma, async (db) => {
+        const existingExhibit = await db.exhibit.findUniqueOrThrow({
+          where: { exhibit_guid: exhibitInput.exhibitGuid },
+          select: { investigation_guid: true },
+        });
+
+        const seizedFromPartyGuid = await this._resolveSeizedFromPartyGuid(
+          db,
+          existingExhibit.investigation_guid,
+          exhibitInput,
+        );
+
         return await db.exhibit.update({
           where: {
             exhibit_guid: exhibitInput.exhibitGuid,
@@ -331,10 +417,15 @@ export class ExhibitService {
             property_type: exhibitInput.propertyType,
             description_text: exhibitInput.description,
             quantity_amount: exhibitInput.quantity,
-            seized_from_first_name: exhibitInput.seizedFromFirstName,
-            seized_from_last_name: exhibitInput.seizedFromLastName,
-            seized_from_address: exhibitInput.seizedFromAddress,
-            seized_from_phone_number: exhibitInput.seizedFromPhoneNumber,
+            investigation_party_guid: seizedFromPartyGuid,
+            ...(exhibitInput.propertyType === SEIZED_PROPERTY_TYPE
+              ? {}
+              : {
+                  seized_from_first_name: null,
+                  seized_from_last_name: null,
+                  seized_from_address: null,
+                  seized_from_phone_number: null,
+                }),
             collected_utc_date: exhibitInput.intakeDate ?? new Date(),
             collected_utc_time: exhibitInput.intakeTime,
             collected_by_app_user_guid_ref: exhibitInput.collectedAppUserGuidRef,

@@ -1,4 +1,5 @@
 import { contravention_party_xref } from "./contravention_party_xref";
+import { exhibit } from "./exhibit";
 import { investigation_address } from "./investigation_address";
 import { investigation_alias } from "./investigation_alias";
 import { investigation_attachment_reference } from "./investigation_attachment_reference";
@@ -54,6 +55,9 @@ export class investigation_party {
 
   @ApiProperty({ isArray: true, type: () => contravention_party_xref })
   contravention_party_xref: contravention_party_xref[];
+
+  @ApiProperty({ isArray: true, type: () => exhibit })
+  exhibit: exhibit[];
 
   @ApiProperty({ isArray: true, type: () => investigation_address })
   investigation_address: investigation_address[];

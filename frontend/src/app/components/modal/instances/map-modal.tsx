@@ -39,6 +39,7 @@ const ZOOM_LEVELS = {
   Region: 8,
   City: 10,
   Neighborhood: 12,
+  Community: 13,
   Street: 17,
 };
 
@@ -205,7 +206,7 @@ export const MapModal: FC<MapModalProps> = ({
   } else if ((mode === "investigation" || mode === "inspection") && complaintCoords) {
     zoomLevel = ZOOM_LEVELS.Neighborhood;
   } else if (communityCenter) {
-    zoomLevel = ZOOM_LEVELS.City;
+    zoomLevel = ZOOM_LEVELS.Community;
   }
 
   const parkLayerParams = useMemo(() => {
