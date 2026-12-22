@@ -16,6 +16,36 @@ export const SEARCH_EXHIBITS_BY_INVESTIGATION = gql`
         seizedFromLastName
         seizedFromAddress
         seizedFromPhoneNumber
+        seizedFromParty {
+          partyIdentifier
+          placeholderName
+          person {
+            firstName
+            middleNames
+            lastName
+          }
+          business {
+            name
+          }
+          addresses {
+            address
+            city
+            province
+            postalCode
+            country
+            isPrimary
+            contactMethods {
+              typeCode
+              value
+              isPrimary
+            }
+          }
+          contactMethods {
+            typeCode
+            value
+            isPrimary
+          }
+        }
         intakeDate
         intakeTime
         collectedAppUserGuidRef

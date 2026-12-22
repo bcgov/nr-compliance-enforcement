@@ -9,6 +9,7 @@ import { selectOfficers } from "@/app/store/reducers/officer";
 import { useExhibitsSearch } from "./hooks/use-exhibits-search";
 import { SORT_TYPES } from "@constants/sort-direction";
 import { getPropertyTypeLabel } from "@/app/types/app/investigation/exhibits";
+import { getSeizedFrom } from "@/app/common/exhibit-party";
 import { formatDateObjectAsString, parseUTCDateToLocal } from "@/app/common/date-utils";
 
 type Props = {
@@ -96,6 +97,26 @@ export const ExhibitsList: FC<Props> = ({ exhibits, tasks, totalItems, isLoading
       isSortable: true,
       getValue: (exhibit) => getPropertyTypeLabel(exhibit.propertyType).toLowerCase(),
       renderCell: (exhibit) => getPropertyTypeLabel(exhibit.propertyType),
+    },
+    {
+      label: "Party",
+      headerClassName: "comp-cell-width-160 comp-cell-min-width-160",
+      cellClassName: "comp-cell-width-160 comp-cell-min-width-160 align-middle",
+      getValue: (exhibit) => (getSeizedFrom(exhibit)?.name ?? "").toLowerCase(),
+      renderCell: (exhibit) => {
+        const partyName = getSeizedFrom(exhibit)?.name ?? "-";
+        const partyIdentifier = exhibit.seizedFromParty?.partyIdentifier;
+        return partyIdentifier ? (
+          <Link
+            to={`/investigation/${investigationGuid}/party/${partyIdentifier}`}
+            className="comp-cell-link"
+          >
+            {partyName}
+          </Link>
+        ) : (
+          <span>{partyName}</span>
+        );
+      },
     },
     {
       label: "Item description",

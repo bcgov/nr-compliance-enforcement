@@ -9,6 +9,42 @@ const combineDateAndTime = (date: string, time?: string): string => {
   return `${dateStr}T${timeStr}`;
 };
 
+const findPrimary = (items: any[]) => items.find((item) => item.isPrimary) ?? items[0];
+
+const findPhoneNumber = (contactMethods?: any[]): string | undefined =>
+  findPrimary((contactMethods ?? []).filter((method) => method.typeCode === "PHONE" && method.value))?.value;
+
+export const getSeizedFrom = (exhibit: any) => {
+  const party = exhibit.seizedFromParty;
+  if (!party) {
+    return {
+      seizedFromFirstName: exhibit.seizedFromFirstName,
+      seizedFromLastName: exhibit.seizedFromLastName,
+      seizedFromAddress: exhibit.seizedFromAddress,
+      seizedFromPhoneNumber: formatPhonenumber(exhibit.seizedFromPhoneNumber),
+    };
+  }
+
+  const address = findPrimary(party.addresses ?? []);
+  return {
+    seizedFromFirstName: party.person?.firstName ?? "",
+    seizedFromLastName: party.person?.lastName ?? party.business?.name ?? party.placeholderName ?? "",
+    // Province codes are prefixed with their country, e.g. CA-BC
+    seizedFromAddress: [
+      address?.address,
+      address?.city,
+      address?.province?.split("-").pop(),
+      address?.postalCode,
+      address?.country,
+    ]
+      .filter(Boolean)
+      .join(", "),
+    seizedFromPhoneNumber: formatPhonenumber(
+      findPhoneNumber(party.contactMethods) ?? findPhoneNumber(address?.contactMethods),
+    ),
+  };
+};
+
 // Used for Report generation
 export const getTask = async (
   token: string,
@@ -41,6 +77,34 @@ export const getTask = async (
       seizedFromLastName
       seizedFromAddress
       seizedFromPhoneNumber
+      seizedFromParty {
+        placeholderName
+        person {
+          firstName
+          lastName
+        }
+        business {
+          name
+        }
+        addresses {
+          address
+          city
+          province
+          postalCode
+          country
+          isPrimary
+          contactMethods {
+            typeCode
+            value
+            isPrimary
+          }
+        }
+        contactMethods {
+          typeCode
+          value
+          isPrimary
+        }
+      }
       intakeDate
       intakeTime
       collectedAppUserGuidRef
@@ -162,7 +226,7 @@ export const getTask = async (
         const intakeDateTime = _combineUtcDateAndTime(exhibit.intakeDate, exhibit.intakeTime);
         return {
           ...exhibit,
-          seizedFromPhoneNumber: formatPhonenumber(exhibit.seizedFromPhoneNumber),
+          ...getSeizedFrom(exhibit),
           propertyType: _resolvePropertyTypeLabel(exhibit.propertyType),
           isSeized: exhibit.propertyType === "S",
           dateCollected: formatDate(exhibit.intakeDate),
@@ -184,7 +248,7 @@ export const getTask = async (
       ...att,
       name: _getDisplayFilename(att.name),
       takenBy: att.takenBy
-        ? userMap.get(att.takenBy) ?? partyMap.get(att.takenBy) ?? { firstName: "Unknown", lastName: "User" }
+        ? (userMap.get(att.takenBy) ?? partyMap.get(att.takenBy) ?? { firstName: "Unknown", lastName: "User" })
         : null,
     })),
     generatedOn: formatDate(new Date().toISOString()),
