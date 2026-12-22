@@ -1,0 +1,11 @@
+type Query {
+  searchNotifications(page: Int = 1, pageSize: Int = 25, filters: NotificationFilters): NotificationResult!
+  unreadNotificationCount(filters: NotificationFilters): Int!
+}
+
+type Mutation {
+  updateNotificationsViewed(notificationGuids: [String!]!): Int!
+  updateNotification(input: UpdateNotificationInput!): Notification!
+  generateNotifications: Int!
+  deleteNotifications: Int!
+}

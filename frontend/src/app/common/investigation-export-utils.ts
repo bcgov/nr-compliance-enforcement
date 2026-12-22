@@ -4,6 +4,7 @@ import { formatPhoneNumber } from "react-phone-number-input";
 import { graphqlRequest } from "@/app/graphql/client";
 import { getPropertyTypeLabel } from "@/app/types/app/investigation/exhibits";
 import { SEARCH_EXHIBITS_BY_INVESTIGATION } from "@/app/components/containers/investigations/details/investigation-exhibits/exhibit-queries";
+import { getSeizedFrom } from "@common/exhibit-party";
 import { escapeCsvCell } from "@common/methods";
 import { Attachment, getDisplayFilename, getExportFilename } from "@common/attachment-utils";
 import { formatDateObjectAsString, parseUTCDateToLocal, parseUTCTimestampToLocal } from "@common/date-utils";
@@ -166,6 +167,7 @@ export const buildExhibitsLedgerCsv = (exhibits: Exhibit[], tasks: Task[], offic
     "Time of intake",
     "Location of intake",
     "Property tag number",
+    "Party",
     "Seized from first name",
     "Seized from last name",
     "Seized from address",
@@ -184,6 +186,7 @@ export const buildExhibitsLedgerCsv = (exhibits: Exhibit[], tasks: Task[], offic
   };
 
   const rows = exhibits.map((exhibit) => {
+    const seizedFrom = getSeizedFrom(exhibit);
     return [
       exhibit.exhibitDisplayNumber ?? "-",
       getPropertyTypeLabel(exhibit.propertyType),
@@ -194,10 +197,11 @@ export const buildExhibitsLedgerCsv = (exhibits: Exhibit[], tasks: Task[], offic
       formatDateObjectAsString(parseUTCDateToLocal(exhibit.intakeDate, exhibit.intakeTime), { format: "time" }) ?? "",
       exhibit.locationOfIntake ?? "",
       exhibit.propertyTagNumber ?? "",
-      exhibit.seizedFromFirstName ?? "",
-      exhibit.seizedFromLastName ?? "",
-      exhibit.seizedFromAddress ?? "",
-      formatPhoneNumber(exhibit.seizedFromPhoneNumber ?? ""),
+      seizedFrom?.name ?? "",
+      seizedFrom?.firstName ?? "",
+      seizedFrom?.lastName ?? "",
+      seizedFrom?.address ?? "",
+      formatPhoneNumber(seizedFrom?.phoneNumber ?? ""),
       getTaskLabel(exhibit.taskGuid ?? ""),
     ]
       .map((v) => escapeCsvCell(v ?? ""))

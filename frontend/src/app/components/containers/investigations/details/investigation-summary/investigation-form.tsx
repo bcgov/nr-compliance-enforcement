@@ -345,36 +345,41 @@ export const InvestigationForm = ({
               const latitude = coordinates?.[1]?.toString() || "";
 
               return (
-                <CompCoordinateInput
-                  id="investigation-coordinates"
-                  mode="investigation"
-                  utmZones={bcUtmZoneNumbers.map((zone: string) => ({ value: zone, label: zone }) as Option)}
-                  initXCoordinate={longitude}
-                  initYCoordinate={latitude}
-                  syncCoordinates={(yCoordinate, xCoordinate) => {
-                    const yIsEmpty = !yCoordinate || yCoordinate === "";
-                    const xIsEmpty = !xCoordinate || xCoordinate === "";
+                <form.Subscribe selector={(state: any) => state.values.community}>
+                  {(communityCode: string | undefined) => (
+                    <CompCoordinateInput
+                      id="investigation-coordinates"
+                      mode="investigation"
+                      utmZones={bcUtmZoneNumbers.map((zone: string) => ({ value: zone, label: zone }) as Option)}
+                      initXCoordinate={longitude}
+                      initYCoordinate={latitude}
+                      syncCoordinates={(yCoordinate, xCoordinate) => {
+                        const yIsEmpty = !yCoordinate || yCoordinate === "";
+                        const xIsEmpty = !xCoordinate || xCoordinate === "";
 
-                    if (yIsEmpty && xIsEmpty) {
-                      field.handleChange(null);
-                    } else if (!yIsEmpty && !xIsEmpty) {
-                      field.handleChange({
-                        type: "Point",
-                        coordinates: [Number.parseFloat(xCoordinate), Number.parseFloat(yCoordinate)],
-                      });
-                    }
-                  }}
-                  throwError={(hasError: boolean) =>
-                    hasError
-                      ? field.setMeta({ errorMap: { onChange: "Location Coordinates are invalid" } })
-                      : field.setMeta({ errorMap: {} })
-                  }
-                  enableCopyCoordinates={false}
-                  validationRequired={false}
-                  sourceXCoordinate={longitude}
-                  sourceYCoordinate={latitude}
-                  onDirtyChange={onDirtyChange}
-                />
+                        if (yIsEmpty && xIsEmpty) {
+                          field.handleChange(null);
+                        } else if (!yIsEmpty && !xIsEmpty) {
+                          field.handleChange({
+                            type: "Point",
+                            coordinates: [Number.parseFloat(xCoordinate), Number.parseFloat(yCoordinate)],
+                          });
+                        }
+                      }}
+                      throwError={(hasError: boolean) =>
+                        hasError
+                          ? field.setMeta({ errorMap: { onChange: "Location Coordinates are invalid" } })
+                          : field.setMeta({ errorMap: {} })
+                      }
+                      communityName={communityOptions.find((o) => o.value === communityCode)?.label}
+                      enableCopyCoordinates={false}
+                      validationRequired={false}
+                      sourceXCoordinate={longitude}
+                      sourceYCoordinate={latitude}
+                      onDirtyChange={onDirtyChange}
+                    />
+                  )}
+                </form.Subscribe>
               );
             }}
           />

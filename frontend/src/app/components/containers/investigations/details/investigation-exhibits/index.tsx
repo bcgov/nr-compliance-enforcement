@@ -57,6 +57,7 @@ export const InvestigationExhibits: FC<Props> = ({ investigationGuid, tasks = []
     ],
     variables: queryVariables,
     enabled: !!investigationGuid,
+    staleTime: 0,
   });
 
   const exhibits = data?.searchExhibitsByInvestigation?.items ?? [];

@@ -1,4 +1,5 @@
 import { investigation } from "./investigation";
+import { investigation_party } from "./investigation_party";
 import { task } from "./task";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
@@ -69,8 +70,14 @@ export class exhibit {
   @ApiPropertyOptional({ type: Date })
   collected_utc_time?: Date;
 
+  @ApiPropertyOptional({ type: String })
+  investigation_party_guid?: string;
+
   @ApiProperty({ type: () => investigation })
   investigation: investigation;
+
+  @ApiPropertyOptional({ type: () => investigation_party })
+  investigation_party?: investigation_party;
 
   @ApiProperty({ type: () => task })
   task: task;

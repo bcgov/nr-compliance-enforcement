@@ -31,6 +31,18 @@ export const GET_EXHIBITS_BY_TASK = gql`
       seizedFromLastName
       seizedFromAddress
       seizedFromPhoneNumber
+      seizedFromParty {
+        partyIdentifier
+        placeholderName
+        person {
+          firstName
+          middleNames
+          lastName
+        }
+        business {
+          name
+        }
+      }
       intakeDate
       intakeTime
       collectedAppUserGuidRef
@@ -55,6 +67,18 @@ export const GET_EXHIBIT = gql`
       seizedFromLastName
       seizedFromAddress
       seizedFromPhoneNumber
+      seizedFromParty {
+        partyIdentifier
+        placeholderName
+        person {
+          firstName
+          middleNames
+          lastName
+        }
+        business {
+          name
+        }
+      }
       intakeDate
       intakeTime
       collectedAppUserGuidRef

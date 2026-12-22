@@ -893,10 +893,7 @@ export type CreateUpdateExhibitInput = {
   propertyTagNumber?: InputMaybe<Scalars["String"]["input"]>;
   propertyType?: InputMaybe<Scalars["String"]["input"]>;
   quantity?: InputMaybe<Scalars["Int"]["input"]>;
-  seizedFromAddress?: InputMaybe<Scalars["String"]["input"]>;
-  seizedFromFirstName?: InputMaybe<Scalars["String"]["input"]>;
-  seizedFromLastName?: InputMaybe<Scalars["String"]["input"]>;
-  seizedFromPhoneNumber?: InputMaybe<Scalars["String"]["input"]>;
+  seizedFromPartyGuid?: InputMaybe<Scalars["String"]["input"]>;
   taskGuid?: InputMaybe<Scalars["String"]["input"]>;
 };
 
@@ -1275,6 +1272,7 @@ export type Exhibit = {
   seizedFromAddress?: Maybe<Scalars["String"]["output"]>;
   seizedFromFirstName?: Maybe<Scalars["String"]["output"]>;
   seizedFromLastName?: Maybe<Scalars["String"]["output"]>;
+  seizedFromParty?: Maybe<InvestigationParty>;
   seizedFromPhoneNumber?: Maybe<Scalars["String"]["output"]>;
   taskGuid: Scalars["String"]["output"];
   updatedDate?: Maybe<Scalars["DateTime"]["output"]>;
@@ -1889,12 +1887,15 @@ export type Mutation = {
   deleteLegislationSource: Scalars["Boolean"]["output"];
   deleteLegislationVersion: Scalars["Boolean"]["output"];
   deleteNote: ComplaintOutcome;
+  deleteNotifications: Scalars["Int"]["output"];
   deletePark: Park;
   deleteParkArea: ParkArea;
   deletePerson: Person;
   deletePrevention: ComplaintOutcome;
   deleteWildlife: ComplaintOutcome;
   editPartyRoleInInvestigation: Investigation;
+  recordInvestigationPartyImageChanges: Scalars["Boolean"]["output"];
+  generateNotifications: Scalars["Int"]["output"];
   removeCaseActivity: CaseActivity;
   removeCollaboratorFromInvestigation: Investigation;
   removeContravention: Investigation;
@@ -1927,6 +1928,8 @@ export type Mutation = {
   updateLegislationSource: LegislationSource;
   updateLegislationVersion: LegislationVersion;
   updateNote: ComplaintOutcome;
+  updateNotification: Notification;
+  updateNotificationsViewed: Scalars["Int"]["output"];
   updateOffice?: Maybe<Office>;
   updatePark: Park;
   updateParkArea: ParkArea;
@@ -1934,7 +1937,9 @@ export type Mutation = {
   updatePerson: Person;
   updatePrevention: ComplaintOutcome;
   updateReview: ComplaintOutcome;
+  updateSubscription: Scalars["Boolean"]["output"];
   updateTask: Task;
+  updateTaskTimestamp: Task;
   updateWildlife: ComplaintOutcome;
 };
 
@@ -2135,6 +2140,12 @@ export type MutationeditPartyRoleInInvestigationArgs = {
   partyIdentifier: Scalars["String"]["input"];
 };
 
+export type MutationrecordInvestigationPartyImageChangesArgs = {
+  images: Array<ImageUpdateInput>;
+  investigationGuid: Scalars["String"]["input"];
+  partyIdentifier: Scalars["String"]["input"];
+};
+
 export type MutationremoveCaseActivityArgs = {
   input: CaseActivityRemoveInput;
 };
@@ -2284,6 +2295,14 @@ export type MutationupdateNoteArgs = {
   input: UpdateNoteInput;
 };
 
+export type MutationupdateNotificationArgs = {
+  input: UpdateNotificationInput;
+};
+
+export type MutationupdateNotificationsViewedArgs = {
+  notificationGuids: Array<Scalars["String"]["input"]>;
+};
+
 export type MutationupdateOfficeArgs = {
   input: UpdateOfficeInput;
   officeGuid: Scalars["String"]["input"];
@@ -2317,8 +2336,18 @@ export type MutationupdateReviewArgs = {
   reviewInput: ReviewInput;
 };
 
+export type MutationupdateSubscriptionArgs = {
+  activeIndicator: Scalars["Boolean"]["input"];
+  targetEntityTypeCode: Scalars["String"]["input"];
+  targetId: Scalars["String"]["input"];
+};
+
 export type MutationupdateTaskArgs = {
   input: CreateUpdateTaskInput;
+};
+
+export type MutationupdateTaskTimestampArgs = {
+  taskId: Scalars["String"]["input"];
 };
 
 export type MutationupdateWildlifeArgs = {
@@ -2340,6 +2369,25 @@ export type Note = {
   id?: Maybe<Scalars["String"]["output"]>;
   note?: Maybe<Scalars["String"]["output"]>;
   outcomeAgencyCode?: Maybe<Scalars["String"]["output"]>;
+};
+
+export type Notification = {
+  __typename?: "Notification";
+  event: Event;
+  isSaved: Scalars["Boolean"]["output"];
+  isUnread: Scalars["Boolean"]["output"];
+  notificationGuid: Scalars["String"]["output"];
+};
+
+export type NotificationFilters = {
+  savedIndicator?: InputMaybe<Scalars["Boolean"]["input"]>;
+  targetEntityTypeCode?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type NotificationResult = {
+  __typename?: "NotificationResult";
+  items: Array<Notification>;
+  pageInfo: PageInfo;
 };
 
 export type Office = {
@@ -2884,6 +2932,7 @@ export type Query = {
   investigationCloseEligibility: InvestigationCloseEligibility;
   investigationSourceCodes: Array<Maybe<InvestigationSourceCode>>;
   ipmAuthCategoryCodes: Array<Maybe<IPMAuthCategoryCodeType>>;
+  isSubscribed: Scalars["Boolean"]["output"];
   legislation?: Maybe<Legislation>;
   legislationSource?: Maybe<LegislationSource>;
   legislationSources: Array<Maybe<LegislationSource>>;
@@ -2928,6 +2977,7 @@ export type Query = {
   searchInspectionsMap: SearchMapResults;
   searchInvestigations: InvestigationResult;
   searchInvestigationsMap: SearchMapResults;
+  searchNotifications: NotificationResult;
   searchParties: PartyResult;
   sectorCodes: Array<Maybe<SectorCode>>;
   sexCodes: Array<Maybe<SexCode>>;
@@ -2942,6 +2992,7 @@ export type Query = {
   threatLevelCodes: Array<Maybe<ThreatLevelCode>>;
   ticketOutcomeCodes: Array<Maybe<TicketOutcomeCode>>;
   ticketTypeCodes: Array<Maybe<TicketTypeCode>>;
+  unreadNotificationCount: Scalars["Int"]["output"];
   wildlifeManagementUnitCodes: Array<Maybe<wildlifeManagementUnitCode>>;
 };
 
@@ -3139,6 +3190,11 @@ export type QueryinvestigationCloseEligibilityArgs = {
   investigationGuid: Scalars["ID"]["input"];
 };
 
+export type QueryisSubscribedArgs = {
+  targetEntityTypeCode: Scalars["String"]["input"];
+  targetId: Scalars["String"]["input"];
+};
+
 export type QuerylegislationArgs = {
   includeAncestors?: InputMaybe<Scalars["Boolean"]["input"]>;
   legislationGuid: Scalars["String"]["input"];
@@ -3285,6 +3341,12 @@ export type QuerysearchInvestigationsMapArgs = {
   model: InvestigationSearchMapParameters;
 };
 
+export type QuerysearchNotificationsArgs = {
+  filters?: InputMaybe<NotificationFilters>;
+  page?: InputMaybe<Scalars["Int"]["input"]>;
+  pageSize?: InputMaybe<Scalars["Int"]["input"]>;
+};
+
 export type QuerysearchPartiesArgs = {
   filters?: InputMaybe<PartyFilters>;
   page?: InputMaybe<Scalars["Int"]["input"]>;
@@ -3306,6 +3368,10 @@ export type QueryteamArgs = {
 export type QueryteamsArgs = {
   agencyCode?: InputMaybe<Scalars["String"]["input"]>;
   teamCode?: InputMaybe<Scalars["String"]["input"]>;
+};
+
+export type QueryunreadNotificationCountArgs = {
+  filters?: InputMaybe<NotificationFilters>;
 };
 
 export type ReviewActionInput = {
@@ -3732,6 +3798,13 @@ export type UpdateNoteInput = {
   id: Scalars["String"]["input"];
   note: Scalars["String"]["input"];
   updateUserId: Scalars["String"]["input"];
+};
+
+export type UpdateNotificationInput = {
+  hiddenIndicator?: InputMaybe<Scalars["Boolean"]["input"]>;
+  notificationGuid: Scalars["String"]["input"];
+  savedIndicator?: InputMaybe<Scalars["Boolean"]["input"]>;
+  unreadIndicator?: InputMaybe<Scalars["Boolean"]["input"]>;
 };
 
 export type UpdateOfficeInput = {

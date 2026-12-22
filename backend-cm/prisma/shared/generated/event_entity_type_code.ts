@@ -1,4 +1,5 @@
 import { event } from "./event";
+import { subscription } from "./subscription";
 import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 
 export class event_entity_type_code {
@@ -37,4 +38,7 @@ export class event_entity_type_code {
 
   @ApiProperty({ isArray: true, type: () => event })
   event_event_target_entity_type_codeToevent_entity_type_code: event[];
+
+  @ApiProperty({ isArray: true, type: () => subscription })
+  subscription: subscription[];
 }
