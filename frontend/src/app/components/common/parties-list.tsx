@@ -21,6 +21,7 @@ import { formatPhoneNumber } from "react-phone-number-input";
 import { isYoungPerson, joinWithAnd, toSentenceCase, toPlural } from "@/app/common/methods";
 import { getBusinessIdentifier, getPartyMissingFields, getPartyName } from "@/app/common/party-name";
 import { PartyBadges } from "@/app/components/containers/parties/party-badges";
+import { formatPostalCode } from "@/app/common/postal-code-utils";
 
 // Can we genercize this in the future?
 interface Props {
@@ -95,7 +96,9 @@ const PartiesList: React.FC<Props> = ({
       countrySubdivisions?.find((code: any) => code.countrySubdivisionCode === primary.province)?.shortDescription;
     const country =
       primary.country && countries?.find((code: any) => code.countryCode === primary.country)?.longDescription;
-    return [primary.address, primary.city, province, primary.postalCode, country].filter(Boolean).join(", ");
+    return [primary.address, primary.city, province, formatPostalCode(primary.postalCode), country]
+      .filter(Boolean)
+      .join(", ");
   };
 
   const getAliases = (aliases: Array<InvestigationAlias | null> | null | undefined): string =>

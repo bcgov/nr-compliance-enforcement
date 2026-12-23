@@ -1,4 +1,4 @@
-import { formatPhonenumber } from "src/common/methods";
+import { formatPhonenumber, formatPostalCode } from "src/common/methods";
 import {
   buildAliases,
   CASE_ACTIVITY_INVESTIGATION,
@@ -181,7 +181,7 @@ const getPrimaryAddress = (party: InvestigationReportParty, codeMaps: Investigat
     primary.address,
     primary.city,
     primary.province && codeMaps.countrySubdivisions.get(primary.province),
-    primary.postalCode,
+    formatPostalCode(primary.postalCode),
     primary.country && codeMaps.countries.get(primary.country),
   ]
     .filter(Boolean)

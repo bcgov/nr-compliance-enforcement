@@ -15,6 +15,7 @@ import { Badge, Card } from "react-bootstrap";
 import { PartyTypeCodes } from "@/app/constants/party-types";
 import { formatPhoneNumber } from "react-phone-number-input";
 import { ContactMethods } from "@/app/constants/contact-methods";
+import { formatPostalCode } from "@/app/common/postal-code-utils";
 
 interface PartyAddressInformationProps {
   party: Party | InvestigationParty;
@@ -69,7 +70,7 @@ export const PartyAddressInformation: FC<PartyAddressInformationProps> = ({ part
                     </legend>
                     <dl>
                       <DetailField label="Address">
-                        {[addr.address, addr.city, provinceLabel, countryLabel, addr.postalCode]
+                        {[addr.address, addr.city, provinceLabel, countryLabel, formatPostalCode(addr.postalCode)]
                           .filter(Boolean)
                           .join(", ")}
                       </DetailField>
