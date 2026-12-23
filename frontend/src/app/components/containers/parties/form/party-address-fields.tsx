@@ -14,6 +14,7 @@ import {
   isDefaultAddress,
   validateEmailValue,
   validatePhoneNumberValue,
+  validatePostalCodeValue,
 } from "@/app/components/containers/parties/form/party-form-utils";
 import {
   clearFieldError,
@@ -21,6 +22,7 @@ import {
   setFieldError,
 } from "@/app/components/containers/parties/form/party-form-errors";
 import { hasCompleteAddress } from "@/app/common/party-name";
+import { PostalCodeInput } from "@/app/common/postal-code-input";
 
 interface AddressFieldsProps {
   addressIndex: number;
@@ -245,17 +247,18 @@ export const AddressFields: FC<AddressFieldsProps> = ({
             form={form}
             name={`addresses[${addressIndex}].postalCode` as any}
             label="Postal code"
+            validators={{
+              onBlur: ({ value }: { value: string | undefined }) => validatePostalCodeValue(value),
+            }}
             render={(field) => (
-              <CompInput
+              <PostalCodeInput
                 id={`postal-code-${addressIndex}`}
                 divid={`postal-code-${addressIndex}-div`}
-                type="input"
                 inputClass="comp-form-control comp-details-input"
                 value={field.state.value ?? ""}
-                error={field.state.meta.errors?.[0]?.message || ""}
-                maxLength={16}
-                onChange={(evt: any) => field.handleChange(evt?.target?.value || "")}
-                placeholder="Enter postal code"
+                error={getFieldErrorMessage(field)}
+                onChange={(value: string) => field.handleChange(value)}
+                onBlur={field.handleBlur}
                 disabled={isDisabled}
               />
             )}

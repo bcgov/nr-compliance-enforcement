@@ -93,6 +93,19 @@ async function loginToKeycloak(page: Page, role?: string): Promise<void> {
   await slowExpect(page.locator("#idTxtBx_SAOTCC_OTC")).toBeVisible();
   const token = await generate({ secret: totpSecret, guardrails: createGuardrails({ MIN_SECRET_BYTES: 1 }) });
   await page.locator("#idTxtBx_SAOTCC_OTC").fill(token);
+  // Wait until the page has registered the code before submitting; clicking straight after fill was flaky
+  await expect(page.locator("#idTxtBx_SAOTCC_OTC")).toHaveValue(/^\d{6}$/);
+
+  // Log Microsoft's verdict on the code to help diagnose intermittent login failures (no codes or tokens logged)
+  page.on("response", (response) => {
+    if (response.url().includes("login.microsoftonline.com/common/SAS/EndAuth")) {
+      response
+        .json()
+        .then((body) => console.log(`[${role}] EndAuth Success=${body?.Success} ResultValue=${body?.ResultValue}`))
+        .catch(() => console.log(`[${role}] EndAuth body not readable`));
+    }
+  });
+
   await page.click("#idSubmit_SAOTCC_Continue");
 
   // Continue on prompt for "Stay signed in?"

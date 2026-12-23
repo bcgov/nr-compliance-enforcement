@@ -117,6 +117,7 @@ export default defineConfig({
     {
       name: "setup",
       testMatch: /.{0,5}\.setup\.ts/,
+      retries: 5,
       /* Proxy HTTPS traffic through the BC Gov proxy for auth */
       use: {
         /* WebKit to match the device projects; it's the only browser in the e2e image */

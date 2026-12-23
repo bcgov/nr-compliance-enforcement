@@ -88,6 +88,16 @@ export const formatPhonenumber = (input: string): string => {
   return input;
 };
 
+//--
+//-- format a Canadian postal code as A1A 1A1: uppercase, drop anything
+//-- that isn't a letter or digit, and insert the space after the third character
+//-- matches formatPostalCode on the frontend (frontend/src/app/common/postal-code.ts)
+//--
+export const formatPostalCode = (input?: string | null): string => {
+  const compact = (input ?? "").replaceAll(/[^a-z0-9]/gi, "").toUpperCase();
+  return compact.length > 3 ? `${compact.slice(0, 3)} ${compact.slice(3)}` : compact;
+};
+
 export const getFileType = (input: string): string => {
   const extension = getFileExtension(input);
   return mapExtensiontoFileType(extension);
