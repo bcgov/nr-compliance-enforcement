@@ -18,6 +18,7 @@ import {
 } from "@/app/store/reducers/code-table-selectors";
 import { cmToFeetInches, kgToLb } from "@/app/components/containers/parties/form/party-form-utils";
 import { formatDateObjectAsString, parseUTCTimestampToLocal } from "@/app/common/date-utils";
+import { formatPostalCode } from "@/app/common/postal-code-utils";
 
 interface PartyHistoryItemProps {
   event: Event;
@@ -104,7 +105,14 @@ const useEventDescription = (event: Event): string => {
     const countryName = content?.country
       ? (countries.find((c) => c.value === content.country)?.label ?? content.country)
       : null;
-    return [content?.streetAddress, content?.city, provinceName, content?.postalCode, countryName, ...contactDetails()]
+    return [
+      content?.streetAddress,
+      content?.city,
+      provinceName,
+      formatPostalCode(content?.postalCode),
+      countryName,
+      ...contactDetails(),
+    ]
       .filter(Boolean)
       .join(", ");
   };

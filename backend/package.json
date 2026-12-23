@@ -1,6 +1,6 @@
 {
   "name": "nr-compliance-enforcement",
-  "version": "3.0.79",
+  "version": "3.0.82",
   "description": "BCGov devops quickstart. For reference, testing and new projects.",
   "main": "index.js",
   "scripts": {
@@ -57,7 +57,7 @@
     "@nestjs/swagger": "11.4.7",
     "@nestjs/testing": "11.2.7",
     "@nestjs/typeorm": "11.0.3",
-    "axios": "1.20.0",
+    "axios": "1.22.0",
     "body-parser": "2.4.0",
     "cache-manager": "7.2.8",
     "cron": "^3.1.7",
@@ -75,7 +75,7 @@
     "linq-to-typescript": "11.1.0",
     "nats": "2.29.3",
     "nest-winston": "1.10.2",
-    "npm-check-updates": "17.1.18",
+    "npm-check-updates": "23.1.0",
     "nrs-ce-common-types": "1.0.14",
     "passport": "0.7.0",
     "passport-jwt": "4.0.1",

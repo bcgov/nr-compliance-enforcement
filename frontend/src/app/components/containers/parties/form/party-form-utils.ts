@@ -12,6 +12,7 @@ import { ContactMethods } from "@/app/constants/contact-methods";
 import { BusinessIdentifiers } from "@/app/constants/business-identifiers";
 import { isValidEmail } from "@/app/common/validate-email";
 import { v4 as uuidv4 } from "uuid";
+import { formatPostalCode, isValidPostalCode } from "@/app/common/postal-code-utils";
 
 export type ContactMethodFormValue = {
   contactMethodGuid?: string;
@@ -150,6 +151,11 @@ export const validateEmailValue = (value?: string): string | undefined => {
   return isValidEmail(value.trim()) ? undefined : "Please enter a valid email";
 };
 
+export const validatePostalCodeValue = (value?: string): string | undefined => {
+  if (!value?.trim()) return undefined;
+  return isValidPostalCode(formatPostalCode(value)) ? undefined : "Please enter a valid postal code (A1A 1A1)";
+};
+
 export const mapContactMethodsFromPartyData = (
   contactMethods:
     | Array<{
@@ -185,7 +191,10 @@ export const mapAddressesFromPartyData = (addresses: Array<Address | null> | nul
         address: address.address ?? "",
         city: address.city ?? "",
         province: address.province ?? "",
-        postalCode: address.postalCode ?? "",
+        postalCode:
+          (address.country ?? "").trim() === CANADA_COUNTRY_CODE
+            ? formatPostalCode(address.postalCode)
+            : (address.postalCode ?? ""),
         country: address.country ?? "",
         isPrimary: address.isPrimary ?? index === 0,
         displayInInvestigation: address.displayInInvestigation ?? true,

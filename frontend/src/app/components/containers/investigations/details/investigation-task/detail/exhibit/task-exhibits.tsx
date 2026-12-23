@@ -139,6 +139,7 @@ export const TaskExhibits: FC<TaskExhibitsProps> = ({ investigationGuid, task, t
     queryKey: ["exhibits", task?.taskIdentifier],
     variables: queryVariables,
     enabled: !!task?.taskIdentifier,
+    staleTime: 0, // party names shown in the table can be changed from the Parties tab
   });
 
   const exhibits = useMemo(() => data?.getExhibitsByTask ?? [], [data]);
@@ -216,6 +217,7 @@ export const TaskExhibits: FC<TaskExhibitsProps> = ({ investigationGuid, task, t
         <div className="comp-data-container">
           <TaskExhibitList
             exhibits={exhibits}
+            investigationGuid={investigationGuid}
             isLoading={isLoading}
             isReadOnly={isReadOnly}
             onEdit={handleEditExhibit}

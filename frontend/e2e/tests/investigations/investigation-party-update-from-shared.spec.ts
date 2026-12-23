@@ -79,6 +79,20 @@ test.describe("Investigation Party Update From Shared Party", () => {
     await page.locator("#address-0").fill("123 Main Street");
     await page.locator("#city-0").fill("Victoria");
 
+    // Postal code is validated when leaving the field, then formatted as A1A 1A1 as it's typed
+    const postalCodeInput = page.locator("#postal-code-0");
+    const postalCodeError = page.locator("#postal-code-0-div .error-message");
+    await postalCodeInput.fill("v8w1a");
+    await expect(postalCodeInput).toHaveValue("V8W 1A");
+    await expect(postalCodeError).toHaveCount(0);
+    await postalCodeInput.blur();
+    await expect(postalCodeError).toHaveText("Please enter a valid postal code (A1A 1A1)");
+
+    await postalCodeInput.fill("v8w1a1");
+    await expect(postalCodeInput).toHaveValue("V8W 1A1");
+    await postalCodeInput.blur();
+    await expect(postalCodeError).toHaveCount(0);
+
     const addPartyPromise = page.waitForResponse(
       (response) =>
         response.url().includes("/graphql") &&

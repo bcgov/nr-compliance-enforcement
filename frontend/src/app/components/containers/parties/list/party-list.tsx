@@ -17,6 +17,7 @@ import { CountryType } from "@/app/types/app/code-tables/country";
 import { ApproximateAgeType } from "@/app/types/app/code-tables/approximate-age-type";
 import { getPartyName } from "@/app/common/party-name";
 import { Badge } from "react-bootstrap";
+import { formatPostalCode } from "@/app/common/postal-code-utils";
 
 type Props = {
   parties: any[];
@@ -56,7 +57,9 @@ const getPrimaryAddress = (
 
   const country = countries.find((c) => c.countryCode === primary?.country)?.shortDescription ?? primary?.country;
 
-  return [primary?.address, primary?.city, province, country, primary?.postalCode].filter(Boolean).join(", ");
+  return [primary?.address, primary?.city, province, country, formatPostalCode(primary?.postalCode)]
+    .filter(Boolean)
+    .join(", ");
 };
 
 const getBusinessNumber = (identifiers: BusinessIdentifier[]): string => {
