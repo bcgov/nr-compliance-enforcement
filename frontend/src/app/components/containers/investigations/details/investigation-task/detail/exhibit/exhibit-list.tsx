@@ -1,4 +1,5 @@
 import { FC, useCallback } from "react";
+import { Link } from "react-router-dom";
 import { CompTable } from "@components/common/comp-table";
 import { editColumn } from "@components/common/comp-table-edit-column";
 import { CompColumn } from "@/app/types/app/comp-tables";
@@ -9,9 +10,11 @@ import { Exhibit } from "@/generated/graphql";
 import { truncateString } from "@/app/common/methods";
 import { getPropertyTypeLabel } from "@/app/types/app/investigation/exhibits";
 import { formatDateObjectAsString, parseUTCDateToLocal } from "@/app/common/date-utils";
+import { getSeizedFrom } from "@/app/common/exhibit-party";
 
 type TaskExhibitListProps = {
   exhibits: Exhibit[];
+  investigationGuid: string;
   isLoading?: boolean;
   isReadOnly?: boolean;
   onEdit: (exhibit: Exhibit) => void;
@@ -19,6 +22,7 @@ type TaskExhibitListProps = {
 
 export const TaskExhibitList: FC<TaskExhibitListProps> = ({
   exhibits,
+  investigationGuid,
   isLoading = false,
   isReadOnly = false,
   onEdit,
@@ -49,6 +53,27 @@ export const TaskExhibitList: FC<TaskExhibitListProps> = ({
       isSortable: true,
       getValue: (exhibit) => getPropertyTypeLabel(exhibit.propertyType).toLowerCase(),
       renderCell: (exhibit) => getPropertyTypeLabel(exhibit.propertyType),
+    },
+    {
+      label: "Party",
+      headerClassName: "comp-cell-width-160 comp-cell-min-width-160",
+      cellClassName: "comp-cell-width-160 comp-cell-min-width-160 align-middle",
+      isSortable: true,
+      getValue: (exhibit) => (getSeizedFrom(exhibit)?.name ?? "").toLowerCase(),
+      renderCell: (exhibit) => {
+        const partyName = getSeizedFrom(exhibit)?.name ?? "-";
+        const partyIdentifier = exhibit.seizedFromParty?.partyIdentifier;
+        return partyIdentifier ? (
+          <Link
+            to={`/investigation/${investigationGuid}/party/${partyIdentifier}`}
+            className="comp-cell-link"
+          >
+            {partyName}
+          </Link>
+        ) : (
+          <span>{partyName}</span>
+        );
+      },
     },
     {
       label: "Item description",
