@@ -103,7 +103,7 @@ test.describe("Investigation Notifications", () => {
     await parksPage.goto(investigationUrl);
 
     const notification = parksPage.locator('div[id^="notification-"]', {
-      hasText: `You have been added to investigation ${investigationName}`,
+      hasText: `added you as a collaborator to ${investigationName}`,
     });
     await openNotifications(parksPage, notification);
     await expect(notification).toHaveClass(/comp-notification-unread/);
@@ -161,7 +161,7 @@ test.describe("Investigation Notifications", () => {
 
     const notification = parksPage
       .locator('div[id^="notification-"]', { hasText: "added TestAcct 2, ENV" })
-      .filter({ hasText: `as a collaborator on investigation ${investigationName}` });
+      .filter({ hasText: `as a collaborator to ${investigationName}` });
     await openNotifications(parksPage, notification);
     await expect(notification).toHaveClass(/comp-notification-unread/);
     await parksContext.close();

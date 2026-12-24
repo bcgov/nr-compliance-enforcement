@@ -13,6 +13,7 @@ import { GET_APP_USERS_BY_GUIDS } from "@/app/components/containers/parties/view
 import { parseUTCTimestampToLocal } from "@/app/common/date-utils";
 import { ToggleError } from "@/app/common/toast";
 import { notificationDescriptionMap } from "./notification-descriptions";
+import { getUserAgency } from "@/app/service/user-service";
 
 const NOTIFICATION_FRAGMENT = gql`
   fragment NotificationFields on Notification {
@@ -78,6 +79,12 @@ const UPDATE_NOTIFICATION = gql`
   }
 `;
 
+const MAX_UNREAD_COUNT = 99;
+
+// Caps the displayed count so the badge doesn't keep growing
+const formatUnreadCount = (count: number): string =>
+  count > MAX_UNREAD_COUNT ? `${MAX_UNREAD_COUNT}+` : count.toString();
+
 export const Notifications: FC = () => {
   const userGuid = useAppSelector(appUserGuid);
   const initials = useAppSelector(profileInitials);
@@ -85,6 +92,7 @@ export const Notifications: FC = () => {
   const [tab, setTab] = useState("INVESTIGATION");
   const [show, setShow] = useState(false);
   const agencies = useAppSelector(selectCodeTable(CODE_TABLE_TYPES.AGENCY));
+  const userAgency = getUserAgency();
 
   const { data } = useGraphQLQuery<{
     searchNotifications: NotificationResult;
@@ -147,8 +155,13 @@ export const Notifications: FC = () => {
 
   const getOfficerName = (officer: AppUser | undefined, id?: string | null) => {
     if (officer) {
+      const officerName = `${officer.lastName}, ${officer.firstName}`;
+      // The agency is only shown for users from a different agency
+      if (officer.agencyCode === userAgency) {
+        return officerName;
+      }
       const agency = agencies.find((item) => item.agency === officer.agencyCode);
-      return `${officer.lastName}, ${officer.firstName} (${agency?.shortDescription})`;
+      return `${officerName} (${agency?.shortDescription})`;
     }
     return id;
   };
@@ -263,7 +276,7 @@ export const Notifications: FC = () => {
               pill
               className="comp-badge"
             >
-              {unreadCount}
+              {formatUnreadCount(unreadCount)}
             </Badge>
           )}
         </div>
@@ -290,7 +303,7 @@ export const Notifications: FC = () => {
                   bg="danger"
                   pill
                 >
-                  {unreadCount}
+                  {formatUnreadCount(unreadCount)}
                 </Badge>
               )}
             </Nav.Link>
