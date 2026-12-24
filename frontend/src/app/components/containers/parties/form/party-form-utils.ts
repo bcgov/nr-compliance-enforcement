@@ -475,7 +475,6 @@ export const validateBusinessForm = async (value: any): Promise<string | null> =
   const contacts = (value.contacts as ContactPersonFormValue[] | undefined) ?? [];
   for (const contact of contacts) {
     if (!contact.person?.firstName?.trim()) return "Contact first name is required.";
-    if (!contact.person?.lastName?.trim()) return "Contact last name is required.";
   }
 
   const hasSomeText = [
