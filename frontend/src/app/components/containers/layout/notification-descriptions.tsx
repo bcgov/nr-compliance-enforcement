@@ -34,19 +34,18 @@ export const notificationDescriptionMap: Record<
       }) =>
         sourceId === userGuid ? (
           <>
-            You have been added to investigation{" "}
+            <strong>{actorName}</strong> added you as a collaborator to{" "}
             <Link
               to={`/investigation/${targetId}`}
               id={`notification-link-${notificationGuid}`}
               onClick={() => handleToggle(false)}
             >
               {investigationName}
-            </Link>{" "}
-            as a collaborator by <strong>{actorName}</strong>
+            </Link>
           </>
         ) : (
           <>
-            <strong>{actorName}</strong> added {sourceName} as a collaborator on investigation{" "}
+            <strong>{actorName}</strong> added {sourceName} as a collaborator to{" "}
             <Link
               to={`/investigation/${targetId}`}
               id={`notification-link-${notificationGuid}`}
