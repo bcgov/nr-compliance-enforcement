@@ -110,8 +110,8 @@ export const ActivityNoteEditor: FC<ActivityNoteProps> = ({
   );
   const [selectedActionedTime, setSelectedActionedTime] = useState<string | null>(() => {
     if (!initialData) {
-      // New form: default to the current time.
-      return formatDateObjectAsString(new Date(), { format: "time" });
+      // New form: no default time; the user enters one if needed.
+      return null;
     }
     // Editing: No time present - keep no time present
     if (!initialData.actionedTime) {
@@ -202,7 +202,7 @@ export const ActivityNoteEditor: FC<ActivityNoteProps> = ({
     setPlainText("");
     setContentJson("");
     setSelectedActionedDateTime(new Date());
-    setSelectedActionedTime(formatDateObjectAsString(new Date(), { format: "time" }));
+    setSelectedActionedTime(null);
     setSelectedOfficer(initialOfficer);
     setContentError("");
     setDateTimeError("");
