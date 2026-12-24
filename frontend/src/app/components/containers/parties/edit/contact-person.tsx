@@ -122,10 +122,6 @@ export const ContactPersonFields: FC<ContactPersonFieldsProps> = ({
         form={form}
         name={`contacts[${contactIndex}].person.lastName` as any}
         label="Last name"
-        required
-        validators={{
-          onChange: ({ value }: { value: string | undefined }) => (value?.trim() ? undefined : "Last name is required"),
-        }}
         render={(field) => (
           <CompInput
             id={`contact-lastName-${contactIndex}`}
