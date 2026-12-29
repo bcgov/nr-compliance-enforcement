@@ -162,15 +162,6 @@ export class NotificationService {
             event.event_verb_type_code === "ADDED",
         );
 
-        const subscriptions = await tx.subscription.findMany({
-          where: {
-            active_ind: true,
-            target_entity_type_code: "INVESTIGATION",
-            target_id: { in: userAddedEvents.map((event) => event.target_id) },
-          },
-          select: { app_user_guid: true, target_id: true },
-        });
-
         const appUsers = await tx.app_user.findMany({
           where: {
             OR: [
@@ -193,35 +184,29 @@ export class NotificationService {
           select: { app_user_guid: true, auth_user_guid: true },
         });
 
+        // Only the user named in the event is notified. Subscribers to the target are not notified of
+        // events that don't involve them (e.g. another user being added as a collaborator).
         const notifications = [];
         for (const event of userAddedEvents) {
-          const recipients = new Set(
-            subscriptions
-              .filter((subscription) => subscription.target_id === event.target_id)
-              .map((subscription) => subscription.app_user_guid),
-          );
-
           const namedUser = appUsers.find((appUser) => appUser.app_user_guid === event.source_id);
-          if (namedUser) {
-            recipients.add(namedUser.app_user_guid);
-          } else {
+          if (!namedUser) {
             this.logger.warn(`Event ${event.event_guid} names a user that does not exist: ${event.source_id}`);
+            continue;
           }
 
+          // Users aren't notified of their own actions
           const actor = appUsers.find(
             (appUser) => appUser.auth_user_guid?.replaceAll("-", "").toUpperCase() === event.actor_id,
           );
-          if (actor) {
-            recipients.delete(actor.app_user_guid);
+          if (actor?.app_user_guid === namedUser.app_user_guid) {
+            continue;
           }
 
-          for (const recipient of recipients) {
-            notifications.push({
-              app_user_guid: recipient,
-              event_guid: event.event_guid,
-              create_user_id: this.user.getIdirUsername(),
-            });
-          }
+          notifications.push({
+            app_user_guid: namedUser.app_user_guid,
+            event_guid: event.event_guid,
+            create_user_id: this.user.getIdirUsername(),
+          });
         }
 
         const { count } = await tx.notification.createMany({ data: notifications, skipDuplicates: true });
