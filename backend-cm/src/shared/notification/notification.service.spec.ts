@@ -2,7 +2,6 @@ import { NotificationService } from "./notification.service";
 
 const USER_GUID = "0123456789ABCDEF0123456789ABCDEF";
 const INVESTIGATION_GUID = "22222222-2222-2222-2222-222222222222";
-const OTHER_INVESTIGATION_GUID = "33333333-3333-3333-3333-333333333333";
 const COLLABORATOR = { app_user_guid: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", auth_user_guid: null };
 const SUBSCRIBER = { app_user_guid: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb", auth_user_guid: null };
 const ACTOR = {
@@ -104,27 +103,31 @@ describe("NotificationService.generate", () => {
     expect(markedEventGuids(tx)).toEqual(["e1", "e2", "e3"]);
   });
 
-  it("notifies each active subscriber of the target once, and not the actor", async () => {
+  it("does not notify subscribers of the target who are not named in the event", async () => {
     const { service, tx } = makeService();
     tx.event.findMany.mockResolvedValue([userAddedEvent("e1")]);
     tx.subscription.findMany.mockResolvedValue([
-      { app_user_guid: COLLABORATOR.app_user_guid, target_id: INVESTIGATION_GUID },
       { app_user_guid: SUBSCRIBER.app_user_guid, target_id: INVESTIGATION_GUID },
-      { app_user_guid: ACTOR.app_user_guid, target_id: INVESTIGATION_GUID },
-      { app_user_guid: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee", target_id: OTHER_INVESTIGATION_GUID },
     ]);
     tx.app_user.findMany.mockResolvedValue([COLLABORATOR, ACTOR]);
 
     await service.generate();
 
-    expect(tx.subscription.findMany.mock.calls[0][0].where).toEqual(
-      expect.objectContaining({ active_ind: true, target_id: { in: [INVESTIGATION_GUID] } }),
-    );
-    expect(
-      createdNotifications(tx)
-        .map((notification) => notification.app_user_guid)
-        .sort(),
-    ).toEqual([COLLABORATOR.app_user_guid, SUBSCRIBER.app_user_guid]);
+    expect(tx.subscription.findMany).not.toHaveBeenCalled();
+    expect(createdNotifications(tx)).toEqual([
+      { app_user_guid: COLLABORATOR.app_user_guid, event_guid: "e1", create_user_id: "test" },
+    ]);
+  });
+
+  it("does not notify the named user of their own action", async () => {
+    const { service, tx } = makeService();
+    tx.event.findMany.mockResolvedValue([userAddedEvent("e1", { source_id: ACTOR.app_user_guid })]);
+    tx.app_user.findMany.mockResolvedValue([ACTOR]);
+
+    await service.generate();
+
+    expect(createdNotifications(tx)).toEqual([]);
+    expect(markedEventGuids(tx)).toEqual(["e1"]);
   });
 
   it("does not read an actor that is not a user or not a user guid, and still processes the batch", async () => {

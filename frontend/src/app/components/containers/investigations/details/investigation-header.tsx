@@ -70,6 +70,8 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
   const dispatch = useAppDispatch();
   const showInvestigationCollaboration = useAppSelector(isFeatureActive(FEATURE_TYPES.INVESTIGATION_COLLABORATION));
   const showNotifications = useAppSelector(isFeatureActive(FEATURE_TYPES.NOTIFICATIONS));
+  // Subscribing is hidden for now; it may be brought back later.
+  const showSubscribe = false;
   const { handleChildDirtyChange, hideCallback } = useModalDirtyWarning(onDirtyChange);
   const userGuid = useAppSelector(appUserGuid);
   const hasAccess = hasInvestigationAccess(investigation, userGuid);
@@ -111,7 +113,7 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
   const { data: subscriptionData } = useGraphQLQuery<{ isSubscribed: boolean }>(IS_SUBSCRIBED, {
     queryKey: ["isSubscribed", "INVESTIGATION", investigation?.investigationGuid],
     variables: { targetEntityTypeCode: "INVESTIGATION", targetId: investigation?.investigationGuid },
-    enabled: !!investigation?.investigationGuid && showNotifications,
+    enabled: !!investigation?.investigationGuid && showNotifications && showSubscribe,
   });
   const isSubscribed = subscriptionData?.isSubscribed;
 
@@ -306,7 +308,7 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
                       <i className="bi bi-arrow-repeat"></i>
                       <span>Update Status</span>
                     </Dropdown.Item>
-                    {showNotifications && (
+                    {showNotifications && showSubscribe && (
                       <Dropdown.Item
                         as="button"
                         id="subscribe-button"
@@ -361,7 +363,7 @@ export const InvestigationHeader: FC<InvestigationHeaderProps> = ({
                   <i className="bi bi-arrow-repeat"></i>
                   <span>Update status</span>
                 </Button>
-                {showNotifications && (
+                {showNotifications && showSubscribe && (
                   <Button
                     id="details-screen-subscribe-button"
                     title={isSubscribed ? "Unsubscribe from investigation" : "Subscribe to investigation"}
